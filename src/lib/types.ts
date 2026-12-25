@@ -49,7 +49,13 @@ export interface Settings {
   id: "main"; lang: Lang; onboarded: boolean; plan: "free" | "pro"; demo: boolean; demoPhone?: string;
   pin?: { hash: string; salt: string }; helperPin?: { hash: string; salt: string };
   voiceOn: boolean; lastJobs?: string; lastBackup?: number;
+  shopName?: string; upiId?: string;
+  /** Set when signed in. expired = the sign-in ran out and changes are waiting on the phone. */
+  account?: { shopId: string; phone: string; expired?: boolean };
+  /** how far this phone has read the online copy */
+  cursor?: number; lastSync?: number; syncError?: boolean;
 }
+export interface LoanRequest { id: string; at: number; lender: string; amount: number; months: number; status: "demo" | "withdrawn" }
 
 /** What a model (or the basic reader) saw or heard. No arithmetic in here. */
 export interface Extraction {

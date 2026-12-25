@@ -72,7 +72,7 @@ export async function runDueJobs(today: string, summaryText: string, remindText:
   });
 }
 
-const TABLES = ["skus", "batches", "txns", "customers", "distributors", "outbox", "referrals", "closings"] as const;
+const TABLES = ["skus", "batches", "txns", "customers", "distributors", "outbox", "referrals", "closings", "loans"] as const;
 export async function makeBackup(): Promise<Blob> {
   const data: Record<string, unknown> = { app: "smart-kirana", version: 1, madeAt: new Date().toISOString() };
   for (const t of TABLES) data[t] = await db.table(t).toArray();
@@ -80,8 +80,11 @@ export async function makeBackup(): Promise<Blob> {
 }
 export async function restoreBackup(file: Blob) {
   const data = JSON.parse(await file.text());
-  if (data?.app !== "smart-kirana" || data.version !== 1 || (data.closings ??= [], TABLES).some((t) => !Array.isArray(data[t]) || data[t].some((r: { id?: unknown }) => typeof r?.id !== "string"))) throw new Error("notBackup");
-  await db.transaction("rw", TABLES.map((t) => db.table(t)), async () => {
+  if (data?.app !== "smart-kirana" || data.version !== 1 || (data.closings ??= [], data.loans ??= [], TABLES).some((t) => !Array.isArray(data[t]) || data[t].some((r: { id?: unknown }) => typeof r?.id !== "string"))) throw new Error("notBackup");
+  await db.transaction("rw", [...TABLES.map((t) => db.table(t)), db.sync, db.settings], async () => {
     for (const t of TABLES) { await db.table(t).clear(); await db.table(t).bulkAdd(data[t]); }
+    // Compare everything with the online copy again.
+    await db.sync.clear();
+    await db.settings.where("id").equals("main").modify({ cursor: 0 });
   });
 }

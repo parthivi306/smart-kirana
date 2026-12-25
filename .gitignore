@@ -7,3 +7,6 @@ next-env.d.ts
 
 # Private notes: stay on this computer
 HOW_IT_WORKS.md
+
+# The database this computer keeps (accounts and their khata)
+.data/

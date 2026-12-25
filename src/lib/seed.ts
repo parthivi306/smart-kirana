@@ -121,8 +121,9 @@ export async function seedDemo() {
     { id: "w2", name: "Demo: City FMCG Agency", categories: ["snacks", "biscuit", "drinks", "other", "oil"], demo: true },
     { id: "w3", name: "Demo: Shree Dairy Supply", categories: ["dairy", "bread"], demo: true },
   ];
-  await db.transaction("rw", [db.skus, db.batches, db.txns, db.customers, db.distributors, db.clips, db.outbox, db.referrals, db.closings], async () => {
-    for (const t of [db.skus, db.batches, db.txns, db.customers, db.distributors, db.clips, db.outbox, db.referrals, db.closings]) await t.clear();
+  const all = [db.skus, db.batches, db.txns, db.customers, db.distributors, db.clips, db.outbox, db.referrals, db.closings, db.loans, db.sync];
+  await db.transaction("rw", all, async () => {
+    for (const t of all) await t.clear();
     await db.skus.bulkAdd(skus); await db.batches.bulkAdd(batches); await db.txns.bulkAdd(txns);
     await db.customers.bulkAdd(customers); await db.distributors.bulkAdd(distributors);
   });
