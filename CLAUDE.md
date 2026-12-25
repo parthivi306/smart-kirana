@@ -14,7 +14,7 @@ Voice-first shop assistant for a small Indian kirana owner. Judge every choice b
 10. Never edit an expected answer in `eval/` to make it pass. Report measured numbers only.
 11. Touch targets at least 56px, body text at least 18px, design for 360px first.
 
-Commands: `npm test`, `npm run typecheck`, `npm run build`, `npm start`; with the app running: `npm run eval`, `node tests/queue.mjs`, `node tests/walk.mjs <screenshot folder>`.
+Commands: `npm test`, `npm run typecheck`, `npm run build`, `npm start`; with the app running: `npm run eval`, `node tests/mic.mjs`, `node tests/queue.mjs`, `node tests/walk.mjs <screenshot folder>`.
 Node is a portable copy in `%LOCALAPPDATA%\node-portable`, not on PATH. `start.bat` sets it up.
 On screen, never mention API keys or providers. Say a missing feature is coming in a future version.
 The page is marked notranslate: Chrome's translation breaks labels and React.

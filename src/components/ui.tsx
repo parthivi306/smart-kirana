@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Delete, Mic, Search } from "lucide-react";
-import { hasWebSpeech, recordClip, transcribe, webSpeech, type Session } from "@/lib/voice";
+import { hasWebSpeech, recordClip, transcribe, voiceError, webSpeech, type Session } from "@/lib/voice";
 import { useApp } from "./ctx";
 
 type Tone = "ink" | "got" | "due" | "gold" | "plain";
@@ -46,12 +46,12 @@ function useSay(onText: (s: string) => void) {
     clearTimeout(timer.current);
     const cur = ses.current; if (!cur) return; ses.current = null;
     try { const h = await (await cur).stop(), text = (h.clip ? await transcribe(h.clip) : h.text ?? "").replace(/[।.?!]+$/, "").trim(); if (text) onText(text); else toast(t("heardNothing")); }
-    catch (e) { toast(t((e as Error).message === "mic" ? "noMic" : "tryAgain")); } finally { setOn(false); }
+    catch (e) { toast(t(voiceError(e))); } finally { setOn(false); }
   }
   function toggle() {
     if (on) return void stop();
     if (!online || (!status?.sarvam && !hasWebSpeech())) return toast(t(online ? "noSpeech" : "tryAgain"));
-    setOn(true); ses.current = status?.sarvam ? recordClip() : webSpeech(lang, () => { clearTimeout(timer.current); timer.current = window.setTimeout(() => void stop(), 1300); });
+    setOn(true); ses.current = status?.sarvam ? recordClip() : webSpeech(lang, { onPartial: () => { clearTimeout(timer.current); timer.current = window.setTimeout(() => void stop(), 1300); }, onFail: () => void stop() });
     ses.current.catch(() => { ses.current = null; setOn(false); toast(t("noMic")); });
     timer.current = window.setTimeout(() => void stop(), 6000);
   }

@@ -37,6 +37,6 @@ The microphone only works on `https` or `localhost`, so use a USB cable:
 If the mic fails on stage, use the sample sentences at the bottom of Home.
 
 ## Tests
-`npm test` for shop logic. With the app running: `npm run eval`, `node tests/queue.mjs`, `node tests/walk.mjs <folder>`, `node tests/features.mjs <folder> phone|laptop`.
+`npm test` for shop logic. With the app running: `npm run eval`, `node tests/mic.mjs`, `node tests/queue.mjs`, `node tests/walk.mjs <folder>`, `node tests/features.mjs <folder> phone|laptop`.
 
 The rate limit in `src/server/guard.ts` is per server copy, so it is only a light brake online.

@@ -7,6 +7,7 @@ import { balanceOf, buildDraft, cashFlow, dailySales, orderList, supplierBalance
 import { addDays, amountFor, dayKey, fmt, qtyFor, toBase } from "@/lib/money";
 import { matchName } from "@/lib/match";
 import { readBasic } from "@/server/reader";
+import { joinHeard } from "@/lib/voice";
 import type { Batch } from "@/lib/types";
 
 const today = dayKey(Date.now());
@@ -180,4 +181,9 @@ describe("second round", () => {
 it("matches names by sound", () => {
   const l = [{ id: "a", n: ["Cheeni", "चीनी"] }, { id: "b", n: ["Chana dal"] }];
   expect(matchName("chini", l, (x) => x.n)).toEqual(["a"]); expect(matchName("rocket", l, (x) => x.n)).toEqual([]);
+});
+
+describe("speech pieces", () => {
+  it("Android repeats are not written twice", () => expect(joinHeard(["do", "do kilo", "do kilo aata"], true)).toBe("do kilo aata"));
+  it("separate pieces are all kept", () => { expect(joinHeard(["do kilo aata", " ek tel"], true)).toBe("do kilo aata ek tel"); expect(joinHeard(["ek", " ek tel"], false)).toBe("ek ek tel"); });
 });

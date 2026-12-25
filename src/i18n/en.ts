@@ -2,7 +2,7 @@ export const en = {
   langName: "English", shop: "My shop",
   home: "Home", khata: "Khata", stock: "Stock", ask: "Accountant", more: "More", voiceOn: "Sound on", voiceOff: "Sound off",
   hold: "Hold and speak", listening: "Listening… let go when done", working: "Reading…", tapEntry: "Tap", photo: "Photo",
-  tapToStop: "Tap again to stop", noMic: "The microphone is blocked. Allow it in the browser, or use Tap.", noSpeech: "Voice works in Chrome and Edge. Here, use Tap.",
+  tapToStop: "Tap again to stop", micStarting: "One second…", pauseToStop: "Speak now. It stops when you pause.", voiceNet: "Voice could not connect. Check the internet and use Chrome, or use Tap.", noMic: "The microphone is blocked. Allow it in the browser, or use Tap.", noSpeech: "Voice works in Chrome and Edge. Here, use Tap.",
   heardNothing: "Did not hear anything. Hold the phone close and speak again.", notClear: "Did not understand this. Say it again, or use Tap.", tryAgain: "Something went wrong. Try again.",
   tryThese: "No mic? Try a sample sentence", demo: "Demo", demoShop: "Sample shop", simulated: "Preview only: nothing was sent. Automatic sending is coming in a future version.", soon: "Coming soon", beta: "Beta",
   todaySale: "Sold today", entries: "{n} entries", cash: "Cash", upi: "UPI", udhaar: "Udhaar", collected: "Old udhaar received",
