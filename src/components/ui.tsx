@@ -39,7 +39,7 @@ export function Sheet({ title, children, footer, onClose, nested }: { title: Rea
   );
 }
 /** Tap once, say a name, done. Typing is there for a laptop, never required. */
-function useSay(onText: (s: string) => void) {
+export function useSay(onText: (s: string) => void) {
   const { t, lang, status, online, toast } = useApp(), [on, setOn] = useState(false), ses = useRef<Promise<Session> | null>(null), timer = useRef(0);
   useEffect(() => () => { clearTimeout(timer.current); void ses.current?.then((x) => x.cancel()).catch(() => {}); }, []);
   async function stop() {
@@ -90,32 +90,35 @@ export function Tag({ children, tone = "gold" }: { children: ReactNode; tone?: "
 }
 
 /** Big number pad over everything. Units let him switch between kg and grams. */
-export function NumPad({ title, units, start = "", max = 7, secret, note, onOk, onClose }: {
-  title: string; units?: { label: string; factor: number }[]; start?: string; max?: number; secret?: boolean; note?: ReactNode; onOk: (n: number, raw: string) => void; onClose?: () => void;
+/** digits: a phone number or code, so no dot and zeros are kept. zero: nothing is a valid answer. */
+export function NumPad({ title, units, start = "", max = 7, secret, digits, zero, note, onOk, onClose }: {
+  title: string; units?: { label: string; factor: number }[]; start?: string; max?: number; secret?: boolean; digits?: boolean; zero?: boolean; note?: ReactNode; onOk: (n: number, raw: string) => void; onClose?: () => void;
 }) {
   const { t } = useApp();
   const [v, setV] = useState(start), [u, setU] = useState(0), [fresh, setFresh] = useState(true);
-  const press = (k: string) => { setFresh(false); setV((o) => { const c = fresh ? "" : o; if (k === "." && (c.includes(".") || secret)) return c; return c.length >= max ? c : (c === "0" && k !== "." ? "" : c) + k; }); };
+  const code = secret || digits;
+  const press = (k: string) => { setFresh(false); setV((o) => { const c = fresh ? "" : o; if (k === "." && (c.includes(".") || code)) return c; return c.length >= max ? c : (c === "0" && k !== "." && !code ? "" : c) + k; }); };
   const n = Number(v || 0) * (units?.[u].factor ?? 1);
-  const okay = () => { if (v && (secret || n > 0)) onOk(n, v); };
+  const valid = !!v && (code || zero || n > 0);
+  const okay = () => { if (valid) onOk(n, v); };
   // A laptop keyboard works too
   const keys = useRef<(e: KeyboardEvent) => void>(() => {}), box = useRef<HTMLDivElement>(null);
   useEffect(() => { keys.current = (e) => { if (topDialog() !== box.current) return; if (/^[0-9.]$/.test(e.key)) press(e.key); else if (e.key === "Backspace") { setFresh(false); setV((o) => o.slice(0, -1)); } else if (e.key === "Enter") okay(); else if (e.key === "Escape") onClose?.(); else return; e.preventDefault(); e.stopPropagation(); }; });
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener("keydown", f, true); return () => window.removeEventListener("keydown", f, true); }, []);
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-end justify-center bg-ink-deep/60 lg:items-center" onClick={onClose}>
-      <div className="w-full max-w-xl rounded-t-3xl bg-white p-4 lg:max-w-sm lg:rounded-3xl" onClick={(e) => e.stopPropagation()} style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+      <div className="w-full max-w-xl rounded-t-3xl bg-white p-4 text-text lg:max-w-sm lg:rounded-3xl" onClick={(e) => e.stopPropagation()} style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <h3 className="text-xl font-bold">{title}</h3>
         {note && <div className="mt-1 text-soft">{note}</div>}
         <output className="num my-2 block min-h-14 rounded-xl bg-desk px-4 text-right text-4xl font-bold leading-[56px]">{secret ? "●".repeat(v.length) : v || "0"}</output>
         {units && units.length > 1 && <div className="mb-2 flex gap-2">{units.map((x, i) => <Chip key={x.label} on={u === i} onClick={() => setU(i)}>{x.label}</Chip>)}</div>}
         <div className="grid grid-cols-3 gap-2">
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9", secret ? "" : ".", "0"].map((k, i) => k ? <button key={i} type="button" onClick={() => press(k)} className="num min-h-15 rounded-xl bg-desk text-3xl font-bold text-ink active:bg-rule">{k}</button> : <span key={i} />)}
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9", code ? "" : ".", "0"].map((k, i) => k ? <button key={i} type="button" onClick={() => press(k)} className="num min-h-15 rounded-xl bg-desk text-3xl font-bold text-ink active:bg-rule">{k}</button> : <span key={i} />)}
           <button type="button" aria-label={t("del")} onClick={() => { setFresh(false); setV((o) => o.slice(0, -1)); }} className="grid min-h-15 place-items-center rounded-xl bg-desk text-ink active:bg-rule"><Delete /></button>
         </div>
         <div className="mt-3 flex gap-2">
           {onClose && <Btn className="flex-1" onClick={onClose}>{t("cancel")}</Btn>}
-          <Btn tone="ink" className="flex-[2]" disabled={!v || (!secret && n <= 0)} onClick={okay}>{t("ok")}</Btn>
+          <Btn tone="ink" className="flex-[2]" disabled={!valid} onClick={okay}>{t("ok")}</Btn>
         </div>
       </div>
     </div>

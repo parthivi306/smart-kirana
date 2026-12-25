@@ -16,7 +16,7 @@ const nav = async (n) => { await p.locator("nav").getByRole("button", { name: n,
 const saved = async () => { await p.getByText("Written in the khata").waitFor(); await nap(300); };
 const pad = async (n) => { for (const x of String(n)) laptop ? await p.keyboard.press(x) : await last().getByRole("button", { name: x, exact: true }).click(); laptop ? await p.keyboard.press("Enter") : await last().getByRole("button", { name: "OK" }).click(); await nap(200); };
 const footer = (n) => p.locator("footer").last().getByRole("button", { name: n, exact: true });
-await p.goto(url); await B("English").click(); await B("Open my shop").click(); await p.getByText("3 jobs for today").waitFor(); await nap(500); await shot("home"); await fits("home");
+await p.goto(url); await B("English").click(); await B("Try the sample shop").click(); await p.getByText("3 jobs for today").waitFor(); await nap(500); await shot("home"); await fits("home");
 ok("Chrome will not auto-translate", await p.evaluate(() => document.documentElement.translate === false && !!document.querySelector("meta[name=google][content=notranslate]")));
 await step("live sentence", async () => { await speak("1 kg Basmati rice and 50 Tata Salt add in the list"); await last().getByText("Tata Salt 1 kg").waitFor(); await footer("Cash").click(); await saved(); ok("the sentence that got stuck now saves"); });
 await step("correct explains", async () => { await speak("3 rasgulla cash"); await p.getByText(/Still needed: choose which item/).waitFor(); await footer("Correct").click(); await p.getByRole("status").getByText(/Still needed/).waitFor(); ok("Correct says what is missing"); await shot("notinlist"); await fits("confirm");

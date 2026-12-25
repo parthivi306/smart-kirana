@@ -17,7 +17,7 @@ afterAll(() => db.close());
 let n = 0;
 const num = () => `98${String(++n).padStart(8, "0")}`;
 async function shop(name = "Sharma Store") {
-  const phoneNo = num(), r = await signUp(db, { shop: name, phone: phoneNo, pin: "482913" });
+  const phoneNo = num(), r = await signUp(db, { shop: name, phone: phoneNo, pin: "482913" }, `net-${n}`);
   if (!r.ok) throw new Error(r.error);
   return { ...r, phone: phoneNo };
 }
@@ -47,7 +47,7 @@ describe("sign up and sign in", () => {
   ])("refuses %j", async (input, error) => expect(await signUp(db, input)).toEqual({ ok: false, error }));
   it("allows one account per number", async () => {
     const a = await shop();
-    expect(await signUp(db, { shop: "Other", phone: a.phone, pin: "739104" })).toEqual({ ok: false, error: "taken" });
+    expect(await signUp(db, { shop: "Other", phone: a.phone, pin: "739104" }, "net-dup")).toEqual({ ok: false, error: "taken" });
   });
   it("keeps hostile text as text", async () => {
     const name = "x'); DROP TABLE shops;--", a = await shop(name);
@@ -64,6 +64,13 @@ describe("sign up and sign in", () => {
     for (let i = 0; i < 5; i++) await signIn(db, { phone: a.phone, pin: "000001" }, `ip-lock-${i}`);
     expect(await signIn(db, { phone: a.phone, pin: "482913" }, "ip-other")).toEqual({ ok: false, error: "locked" });
   });
+  it("does not let strangers on the same network lock him out, and slows mass sign-ups", async () => {
+    const a = await shop();
+    for (let i = 0; i < 12; i++) await signIn(db, { phone: `91000000${10 + i}`, pin: "000001" }, "shared-net");
+    expect((await signIn(db, { phone: a.phone, pin: "482913" }, "shared-net")).ok).toBe(true);
+    for (let i = 0; i < 10; i++) await signUp(db, { shop: "S", phone: num(), pin: "482913" }, "bot");
+    expect(await signUp(db, { shop: "S", phone: num(), pin: "482913" }, "bot")).toEqual({ ok: false, error: "locked" });
+  }, 30_000);
   it("resets a forgotten PIN with the recovery code and ends old sign-ins", async () => {
     const a = await shop();
     expect(await resetPin(db, { phone: a.phone, recovery: "0000000000", pin: "739104" }, "ip-r")).toEqual({ ok: false, error: "wrong" });

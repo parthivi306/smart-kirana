@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
-import { BadgePercent, Calculator, ChevronDown, ChevronRight, ClipboardList, Clock, HandCoins, PackagePlus, Truck, Wallet, WifiOff } from "lucide-react";
-import { balanceOf, emptyDraft, summarise, threeTasks } from "@/lib/engine";
+import { BadgePercent, Calculator, ChevronDown, ChevronRight, ClipboardList, Clock, HandCoins, Landmark, PackagePlus, QrCode, Truck, Wallet, WifiOff } from "lucide-react";
+import { balances, emptyDraft, summarise, threeTasks } from "@/lib/engine";
 import { expiryText, when } from "@/lib/answers";
 import { fmt, fmtQty } from "@/lib/money";
 import type { Txn } from "@/lib/types";
@@ -35,10 +35,11 @@ export function Home() {
   const s = useMemo(() => summarise(books, today, today), [books, today]);
   const tasks = useMemo(() => threeTasks(books, Date.now()), [books]);
   const recent = useMemo(() => [...books.txns].sort((a, b) => b.recordedAt - a.recordedAt).slice(0, 4), [books.txns]);
-  const due = useMemo(() => books.customers.reduce((n, c) => n + Math.max(0, balanceOf(c.id, books.txns)), 0), [books]);
+  const due = useMemo(() => [...balances(books.txns).values()].reduce((n, x) => n + Math.max(0, x), 0), [books]);
   const ready = clips.filter((c) => c.status === "ready").length;
   const quick = ([[PackagePlus, "addStock", "bg-got-bg text-got", () => open({ k: "tap", kind: "stock" })], [Wallet, "addExpense", "bg-due-bg text-due", () => open({ k: "confirm", draft: emptyDraft("expense", "tap") })], [ClipboardList, "orderList", "bg-desk text-ink", () => open({ k: "orders" })], [Calculator, "dayClose", "bg-gold/25 text-ink-deep", () => open({ k: "dayclose" })]] as const).filter(([, k]) => owner || k !== "dayClose");
   const notes = <>
+      {owner && settings.account?.expired && <button type="button" onClick={() => open({ k: "account", start: "signin" })} className="min-h-14 w-full rounded-2xl bg-due px-4 text-left font-bold text-white">{t("signInAgain")}</button>}
       {!online && <p className="flex items-center gap-2 rounded-2xl bg-ink-deep p-3 font-bold text-white"><WifiOff className="shrink-0" />{t("offline")}</p>}
       {clips.length > 0 && <button type="button" onClick={() => open({ k: "pending" })} className="flex min-h-14 w-full items-center gap-2 rounded-2xl bg-gold px-4 text-left font-bold text-ink-deep"><Clock className="shrink-0" />{ready ? t("pending", { n: ready }) : t("waitingNet", { n: clips.length })}</button>}
   </>;
@@ -72,6 +73,10 @@ export function Home() {
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 font-bold"><span className="flex-1">{t("tryThese")}</span><Tag>{t("demo")}</Tag><ChevronDown className="shrink-0 group-open:rotate-180" /></summary>
       <div className="space-y-2 pb-4">{SAMPLES.map((x) => <button key={x} type="button" disabled={!online} onClick={() => void handleText(x)} className="block min-h-14 w-full rounded-2xl bg-desk px-3 py-2 text-left leading-snug disabled:opacity-50">“{x}”</button>)}</div></details>;
   const work = <section className={`soft grid gap-1 rounded-3xl bg-white p-2 ${owner ? "grid-cols-4" : "grid-cols-3"}`}>{quick.map(([I, k, tone, run]) => <button key={k} type="button" onClick={run} className="flex min-h-24 flex-col items-center justify-start gap-2 rounded-2xl px-1 py-2 text-center text-base leading-tight font-bold text-ink active:bg-desk"><span className={`grid size-14 place-items-center rounded-2xl ${tone}`}><I size={28} /></span>{t(k)}</button>)}</section>;
-  if (wide) return <div className="space-y-5">{notes}<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-6"><div className="space-y-5">{summary}{work}{owner && <SalesChart />}</div><div className="space-y-5">{jobs}{latest}{samples}</div></div></div>;
-  return <div className="space-y-5">{notes}{summary}{work}{jobs}{latest}{samples}</div>;
+  const money = owner && <section className="grid grid-cols-2 gap-2">
+      <button type="button" onClick={() => open({ k: "upi" })} className="soft flex min-h-20 items-center gap-3 rounded-3xl bg-white p-3 text-left"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-desk text-ink"><QrCode size={28} /></span><b className="leading-tight">{t("showQr")}</b></button>
+      <button type="button" onClick={() => open({ k: "loan" })} className="soft flex min-h-20 items-center gap-3 rounded-3xl bg-white p-3 text-left"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gold/25 text-ink-deep"><Landmark size={28} /></span><span className="min-w-0 leading-tight"><b className="block">{t("loanTitle")}</b><Tag>{t("demo")}</Tag></span></button>
+    </section>;
+  if (wide) return <div className="space-y-5">{notes}<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-6"><div className="space-y-5">{summary}{work}{money}{owner && <SalesChart />}</div><div className="space-y-5">{jobs}{latest}{samples}</div></div></div>;
+  return <div className="space-y-5">{notes}{summary}{work}{jobs}{money}{latest}{samples}</div>;
 }

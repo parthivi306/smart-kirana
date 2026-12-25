@@ -19,7 +19,7 @@ const open = async (plan, ua) => {
       abort() { this.fin(); }
     };
   }, plan);
-  await p.goto(url); await p.getByRole("button", { name: "English" }).first().click(); await p.getByRole("button", { name: "Open my shop" }).click(); await p.getByText("3 jobs for today").waitFor(); await p.waitForTimeout(400);
+  await p.goto(url); await p.getByRole("button", { name: "English" }).first().click(); await p.getByRole("button", { name: "Try the sample shop" }).click(); await p.getByText("3 jobs for today").waitFor(); await p.waitForTimeout(400);
   const m = await p.locator("button.mic").boundingBox(); await p.mouse.move(m.x + 40, m.y + 40);
   return { p, tap: async () => { await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); }, on: async () => (await p.locator("button.mic").getAttribute("data-on")) === "true", card: () => p.getByRole("dialog").innerText(), close: () => c.close() };
 };

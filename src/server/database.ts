@@ -116,7 +116,7 @@ const globalDb = globalThis as unknown as { kiranaDb?: Promise<Db> | null };
 /** null = no database is set up, so accounts are switched off and the app still works on the phone. */
 export function getDb(): Promise<Db> | null {
   if (globalDb.kiranaDb) return globalDb.kiranaDb;
-  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   // A hosted copy has no disk that lasts, so the built-in database is only for this computer.
   if (!url && process.env.VERCEL) return null;
   globalDb.kiranaDb = (url ? openServer(url) : openLocal(process.env.PGLITE_DIR ?? ".data/pg")).catch((e) => { globalDb.kiranaDb = null; throw e; });

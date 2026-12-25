@@ -6,7 +6,7 @@ let calls = 0;
 await p.route("**/api/status", (r) => r.fulfill({ json: { claude: false, sarvam: true } }));
 await p.route("**/api/transcribe", (r) => (++calls === 1 ? r.fulfill({ status: 502, json: { error: "speech" } }) : r.fulfill({ json: { text: "Geeta ko 5 kilo aata udhaar" } })));
 const btn = (n) => p.getByRole("button", { name: n }).first(), ok = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) process.exitCode = 1; };
-await p.goto(process.env.URL ?? "http://localhost:3000"); await btn("दुकान खोलें").click(); await p.getByText("आज के 3 काम").waitFor(); await p.waitForTimeout(500);
+await p.goto(process.env.URL ?? "http://localhost:3000"); await btn("नमूना दुकान देखें").click(); await p.getByText("आज के 3 काम").waitFor(); await p.waitForTimeout(500);
 await c.setOffline(true); await p.getByText("नेटवर्क नहीं है").waitFor();
 const m = await btn("दबाकर बोलिए").boundingBox(); await p.mouse.move(m.x + 50, m.y + 50); await p.mouse.down(); await p.waitForTimeout(1500); await p.mouse.up();
 await p.getByText("1 एंट्री नेटवर्क").waitFor(); ok("clip saved offline", true);

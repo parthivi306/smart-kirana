@@ -13,7 +13,7 @@ export const reply = (body: unknown, status = 200, headers?: Record<string, stri
 /** Another website must not be able to act in his name: our own pages send this header, and others cannot. */
 export function sameSite(req: Request): boolean {
   const origin = req.headers.get("origin"), host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  return req.headers.get("x-sk") === "1" && (!origin || !host || new URL(origin).host === host);
+  return req.headers.get("x-sk") === "1" && (!origin || !host || (URL.canParse(origin) && new URL(origin).host === host));
 }
 export async function readJson(req: Request, maxBytes: number): Promise<unknown> {
   const text = await req.text();

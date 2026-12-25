@@ -4,7 +4,9 @@ import { z } from "zod";
 import type { Db } from "./database";
 
 export const SESSION_DAYS = 30;
-const WINDOW_MIN = 15, MAX_FAILS = 5, MAX_PER_DAY = 20;
+const WINDOW_MIN = 15;
+/** [in 15 minutes, in a day]. Many phones share one network address in India, so that limit is far looser. */
+const LIMIT = { phone: [5, 20], address: [50, 200], signup: [10, 40] } as const;
 
 const phone = z.string().regex(/^[6-9]\d{9}$/, "phone");
 const EASY = new Set(["123456", "654321", "121212", "112233", "123123"]);
@@ -38,20 +40,28 @@ async function startSession(db: Db, shopId: string): Promise<string> {
 }
 
 /** Too many wrong tries for a number (or from one address) locks it for a while. Kept in the database, so restarting does not clear it. */
-async function isLocked(db: Db, key: string): Promise<boolean> {
+async function isLocked(db: Db, key: string, [soon, daily]: readonly [number, number]): Promise<boolean> {
   const [r] = await db.query<{ recent: string | number; day: string | number }>(
     `SELECT count(*) FILTER (WHERE at > now() - interval '${WINDOW_MIN} minutes') AS recent, count(*) AS day FROM login_failures WHERE key = $1 AND at > now() - interval '1 day'`, [key]);
-  return Number(r.recent) >= MAX_FAILS || Number(r.day) >= MAX_PER_DAY;
+  return Number(r.recent) >= soon || Number(r.day) >= daily;
 }
-const failed = (db: Db, key: string) => db.query("INSERT INTO login_failures (key) VALUES ($1)", [key]);
+/** Nothing older than a day counts towards a lock, so it is not kept. */
+const failed = async (db: Db, key: string) => {
+  await db.query("DELETE FROM login_failures WHERE at < now() - interval '1 day'");
+  await db.query("INSERT INTO login_failures (key) VALUES ($1)", [key]);
+};
 const dummy = hashSecret("000000-nobody");
 
-export async function signUp(db: Db, input: unknown): Promise<Result<{ shop: Shop; token: string; recovery: string }>> {
+const makeCode = () => Array.from({ length: 10 }, () => randomInt(10)).join("");
+
+export async function signUp(db: Db, input: unknown, ip = "local"): Promise<Result<{ shop: Shop; token: string; recovery: string }>> {
   const p = SignUp.safeParse(input);
   if (!p.success) return { ok: false, error: firstError(p.error) };
   const { shop: name, phone: num, pin } = p.data, id = randomUUID();
+  if (await isLocked(db, `s:${ip}`, LIMIT.signup)) return { ok: false, error: "locked" };
+  await failed(db, `s:${ip}`);
   // Shown once. It is the way back in if the PIN is forgotten, because we do not send SMS yet.
-  const recovery = Array.from({ length: 10 }, () => randomInt(10)).join("");
+  const recovery = makeCode();
   const rows = await db.query<{ id: string }>("INSERT INTO shops (id, name, phone, pin_hash, recovery_hash) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (phone) DO NOTHING RETURNING id", [id, name, num, await hashSecret(pin), await hashSecret(recovery)]);
   if (!rows.length) return { ok: false, error: "taken" };
   return { ok: true, shop: { id, name, phone: num, upiId: null }, token: await startSession(db, id), recovery };
@@ -62,7 +72,7 @@ const toShop = (r: ShopRow): Shop => ({ id: r.id, name: r.name, phone: r.phone, 
 
 async function check(db: Db, num: string, secret: string, column: "pin_hash" | "recovery_hash", ip: string): Promise<Result<{ row: ShopRow }>> {
   const keys = [`p:${num}`, `i:${ip}`];
-  for (const k of keys) if (await isLocked(db, k)) return { ok: false, error: "locked" };
+  if ((await isLocked(db, keys[0], LIMIT.phone)) || (await isLocked(db, keys[1], LIMIT.address))) return { ok: false, error: "locked" };
   const [row] = await db.query<ShopRow>("SELECT * FROM shops WHERE phone = $1", [num]);
   // Hash even when there is no such number, so the answer takes as long and gives nothing away.
   const good = await sameSecret(secret, row ? row[column] : await dummy);
@@ -101,6 +111,15 @@ export async function setUpi(db: Db, shop: Shop, value: unknown): Promise<Result
   if (!p.success) return { ok: false, error: "upi" };
   await db.query("UPDATE shops SET upi_id = $2 WHERE id = $1", [shop.id, p.data]);
   return { ok: true };
+}
+/** A fresh recovery code, shown once. Needs the PIN. */
+export async function newRecovery(db: Db, shop: Shop, pin: unknown, ip: string): Promise<Result<{ recovery: string }>> {
+  if (typeof pin !== "string" || !/^\d{6}$/.test(pin)) return { ok: false, error: "pin" };
+  const c = await check(db, shop.phone, pin, "pin_hash", ip);
+  if (!c.ok) return c;
+  const recovery = makeCode();
+  await db.query("UPDATE shops SET recovery_hash = $2 WHERE id = $1", [shop.id, await hashSecret(recovery)]);
+  return { ok: true, recovery };
 }
 /** Removes the shop and every row that belongs to it. Needs the PIN again. */
 export async function deleteAccount(db: Db, shop: Shop, pin: unknown, ip: string): Promise<Result<object>> {

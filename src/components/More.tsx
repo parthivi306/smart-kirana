@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronRight, Download, Inbox, Landmark, Lock, Play, RotateCcw, Store, Trash2, TrendingUp, Upload, Volume2 } from "lucide-react";
+import { ChevronRight, Download, Inbox, Landmark, Lock, Play, QrCode, RotateCcw, Store, Trash2, TrendingUp, Upload, Volume2 } from "lucide-react";
 import { db, patchSettings } from "@/lib/db";
 import { periodRange, summarise } from "@/lib/engine";
 import { makeBackup, restoreBackup } from "@/lib/ledger";
@@ -13,6 +13,8 @@ import type { Clip, Lang, LossReason } from "@/lib/types";
 import { useApp, type Key } from "./ctx";
 import { SalesChart, TopItems } from "./Extra";
 import { Btn, Card, Chip, Empty, NumPad, Sheet, Tag } from "./ui";
+import { AccountCard } from "./Account";
+import { backupName, download } from "@/lib/files";
 
 export function More() {
   const { t, status, settings: s, owner, open, ask, toast, say, lock, close } = useApp();
@@ -27,8 +29,7 @@ export function More() {
     await patchSettings({ [pad as "pin"]: await hashPin(raw) }); setPad(null); setFirst(null); toast(t("done"));
   }
   async function backup() {
-    const url = URL.createObjectURL(await makeBackup()), a = document.createElement("a");
-    a.href = url; a.download = `smart-kirana-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    download(await makeBackup(), backupName());
     await patchSettings({ lastBackup: Date.now() }); toast(t("done"));
   }
   const nav = (I: typeof Inbox, label: string, go: () => void, tag?: string) => <button type="button" onClick={go} className="ledger-row flex min-h-16 w-full items-center gap-3 px-1 text-left font-bold"><I className="text-ink" /><span className="flex-1">{label}</span>{tag && <Tag>{tag}</Tag>}<ChevronRight className="text-soft" /></button>;
@@ -38,7 +39,8 @@ export function More() {
       <div className="space-y-4">
         <Card><h3 className="mb-2 text-xl font-bold">{t("language")}</h3><div className="flex gap-2">{(Object.keys(LANGS) as Lang[]).map((l) => <Chip key={l} on={s.lang === l} onClick={() => void patchSettings({ lang: l })}>{LANGS[l].langName}</Chip>)}</div></Card>
         {owner && <>
-          <Card className="py-1">{nav(TrendingUp, t("report"), () => open({ k: "report" }))}{nav(Inbox, t("outbox"), () => open({ k: "outbox" }), t("demo"))}</Card>
+          <AccountCard />
+          <Card className="py-1">{nav(TrendingUp, t("report"), () => open({ k: "report" }))}{nav(Landmark, t("loanTitle"), () => open({ k: "loan" }), t("demo"))}{nav(QrCode, t("upiTitle"), () => open({ k: "upi" }))}{nav(Inbox, t("outbox"), () => open({ k: "outbox" }), t("demo"))}</Card>
           {s.demo && <Card><h3 className="text-xl font-bold">{t("demoPhone")}</h3><button type="button" onClick={() => setPad("demoPhone")} className="num min-h-14 text-2xl font-bold underline decoration-dotted underline-offset-4">{s.demoPhone ?? t("addPhone")}</button></Card>}
           {status?.locked && <Btn className="w-full" onClick={() => setPad("code")}>{t("accessCode")}</Btn>}
           <Card><h3 className="text-xl font-bold">{t("plan")}</h3>
@@ -51,11 +53,10 @@ export function More() {
         </>}
         {s.pin && <Btn tone="ink" className="w-full" icon={<Lock />} onClick={() => { close(); lock(); }}>{t("lockNow")}</Btn>}
         {read("privacy", "privacyText")}{read("terms", "termsText")}
-        <Card><p className="flex items-center gap-2 text-xl font-bold"><Landmark />{t("loans")} <Tag>{t("soon")}</Tag></p><p>{t("loansD")}</p></Card>
-        {owner && <Card className="space-y-2"><p className="text-base text-soft">{t("referrals", { n: refs })}</p><Btn className="w-full" icon={<RotateCcw />} onClick={() => ask(t("resetAsk"), () => void seedDemo().then(() => patchSettings({ demo: true })).then(() => { close(); toast(t("done")); }))}>{t("resetDemo")}</Btn>
-          {s.demo && <Btn className="w-full" icon={<Store />} onClick={() => ask(t("emptyAsk"), () => void Promise.all([db.skus, db.batches, db.txns, db.customers, db.distributors, db.clips, db.outbox, db.referrals, db.closings].map((x) => x.clear())).then(() => patchSettings({ demo: false })).then(() => { close(); toast(t("done")); }))}>{t("startEmpty")}</Btn>}</Card>}
+        {owner && !s.account && <Card className="space-y-2"><p className="text-base text-soft">{t("referrals", { n: refs })}</p><Btn className="w-full" icon={<RotateCcw />} onClick={() => ask(t("resetAsk"), () => void seedDemo().then(() => patchSettings({ demo: true })).then(() => { close(); toast(t("done")); }))}>{t("resetDemo")}</Btn>
+          {s.demo && <Btn className="w-full" icon={<Store />} onClick={() => ask(t("emptyAsk"), () => void Promise.all([db.skus, db.batches, db.txns, db.customers, db.distributors, db.clips, db.outbox, db.referrals, db.closings, db.loans].map((x) => x.clear())).then(() => patchSettings({ demo: false })).then(() => { close(); toast(t("done")); }))}>{t("startEmpty")}</Btn>}</Card>}
       </div>
-      {pad && <NumPad key={pad + (first ? 2 : 1)} title={pad === "code" ? t("accessCode") : pad === "demoPhone" ? t("demoPhone") : t(first ? "again" : "newPin")} max={pad === "demoPhone" || pad === "code" ? 10 : 4} secret={pad !== "demoPhone"} onClose={() => setPad(null)} onOk={(_, raw) => { if (pad === "code") { localStorage.setItem("accessCode", raw); return location.reload(); } if (pad !== "demoPhone") return void pinDone(raw); if (raw.length !== 10) return toast(t("tryAgain")); void patchSettings({ demoPhone: raw }); setPad(null); }} />}
+      {pad && <NumPad key={pad + (first ? 2 : 1)} title={pad === "code" ? t("accessCode") : pad === "demoPhone" ? t("demoPhone") : t(first ? "again" : "newPin")} max={pad === "demoPhone" || pad === "code" ? 10 : 4} secret={pad !== "demoPhone"} digits onClose={() => setPad(null)} onOk={(_, raw) => { if (pad === "code") { localStorage.setItem("accessCode", raw); return location.reload(); } if (pad !== "demoPhone") return void pinDone(raw); if (raw.length !== 10) return toast(t("tryAgain")); void patchSettings({ demoPhone: raw }); setPad(null); }} />}
     </Sheet>
   );
 }

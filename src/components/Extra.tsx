@@ -40,7 +40,7 @@ export function TxnSheet({ id }: { id: string }) {
       {x.reason && <p className="mt-3 px-1">{t("whyLoss")} <b>{t(`r_${x.reason}` as Key)}</b></p>}
       {x.heard && <p className="mt-3 px-1 text-soft">{t("heard")}: <q className="text-text">{x.heard}</q></p>}
       <p className="mt-1 px-1 text-soft">{t("wroteBy")}: {t(x.actor === "owner" ? "ownerW" : "helperMode")}</p>
-      {pad && <NumPad title={t("phone")} max={10} onClose={() => setPad(false)} onOk={(_, raw) => { if (raw.length !== 10) return toast(t("tryAgain")); setPad(false); send(raw); }} />}
+      {pad && <NumPad title={t("phone")} max={10} digits onClose={() => setPad(false)} onOk={(_, raw) => { if (raw.length !== 10) return toast(t("tryAgain")); setPad(false); send(raw); }} />}
     </Sheet>
   );
 }
@@ -68,7 +68,8 @@ export function DayClose() {
   if (!past) return null;
   const f = cashFlow(books.txns, today), opening = open ?? lastClosing(past, today)?.counted ?? 0, should = opening + f.net, diff = cnt === null ? 0 : cnt - should;
   const row = (l: string, v: number) => <div className="ledger-row flex min-h-12 items-center justify-between"><span>{l}</span><b className="num text-xl">{fmt(v)}</b></div>;
-  const save = async () => { await db.closings.where("day").equals(today).delete(); await db.closings.add({ id: newId(), at: Date.now(), day: today, opening, expected: should, counted: cnt! }); setCnt(null); toast(t("done")); };
+  // One count a day, named by its day: counting again replaces it, on every phone.
+  const save = async () => { await db.closings.where("day").equals(today).delete(); await db.closings.put({ id: today, at: Date.now(), day: today, opening, expected: should, counted: cnt! }); setCnt(null); toast(t("done")); };
   return (
     <Sheet title={t("dayClose")} footer={cnt === null ? <Btn tone="gold" className="w-full min-h-16 text-xl" onClick={() => setPad("cnt")}>{t("countNow")}</Btn> : <Btn tone="got" className="w-full min-h-16 text-xl" onClick={() => void save()}>{t("saveCount")}</Btn>}>
       <p className="mb-3 text-lg">{t("dayCloseD")}</p>
@@ -79,7 +80,7 @@ export function DayClose() {
       </div>
       {cnt !== null && <div role="status" className={`mt-4 rounded-2xl p-4 ${diff === 0 ? "bg-got-bg text-got" : "bg-due-bg text-due"}`}><button type="button" onClick={() => setPad("cnt")} className="flex min-h-12 w-full justify-between text-text"><span>{t("counted")}</span><b className="num text-xl underline decoration-dotted">{fmt(cnt)}</b></button><p className="text-2xl font-bold">{diff === 0 ? t("boxMatch") : t(diff < 0 ? "boxLess" : "boxMore", { amt: fmt(Math.abs(diff)) })}</p>{diff > 0 && <p className="text-text">{t("boxHint")}</p>}</div>}
       {past.length > 0 && <><h3 className="mt-6 mb-2 text-xl font-bold">{t("pastCounts")}</h3><div className="ledger rounded-2xl pr-4">{past.slice(0, 14).map((c) => { const g = c.counted - c.expected; return <div key={c.id} className="ledger-row flex min-h-12 items-center justify-between"><span>{new Date(c.at).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short" })}</span><b className="num">{fmt(c.counted)}</b><Tag tone={g ? "due" : "got"}>{g ? t(g < 0 ? "boxLess" : "boxMore", { amt: fmt(Math.abs(g)) }) : t("boxMatch")}</Tag></div>; })}</div></>}
-      {pad && <NumPad title={`₹ ${t(pad === "open" ? "opening" : "counted")}`} onClose={() => setPad(null)} onOk={(n) => { const p = Math.round(n * 100); if (pad === "open") setOpen(p); else setCnt(p); setPad(null); }} />}
+      {pad && <NumPad title={`₹ ${t(pad === "open" ? "opening" : "counted")}`} zero onClose={() => setPad(null)} onOk={(n) => { const p = Math.round(n * 100); if (pad === "open") setOpen(p); else setCnt(p); setPad(null); }} />}
     </Sheet>
   );
 }
@@ -122,7 +123,7 @@ export function SupplierKhata({ id }: { id: string }) {
       <section className="ledger mb-4 rounded-2xl py-3 pr-4"><p className="text-lg font-bold">{b > 0 ? t("youOwe") : t("oweNothing")}</p><p className={`num text-5xl font-bold ${b > 0 ? "text-due" : "text-got"}`}>{fmt(b)}</p></section>
       {!d.demo && <Btn className="mb-4 w-full" icon={<Phone />} onClick={() => setPad(true)}>{d.phone ?? t("addPhone")}</Btn>}
       <h3 className="mb-2 text-xl font-bold">{t("history")}</h3>{hist.length ? <div className="ledger rounded-2xl pr-3">{hist.map((x) => <TxnRow key={x.id} x={x} />)}</div> : <Empty>{t("noStock")}</Empty>}
-      {pad && <NumPad title={t("phone")} max={10} onClose={() => setPad(false)} onOk={(_, raw) => { if (raw.length !== 10) return toast(t("tryAgain")); void db.distributors.update(id, { phone: raw }); setPad(false); }} />}
+      {pad && <NumPad title={t("phone")} max={10} digits onClose={() => setPad(false)} onOk={(_, raw) => { if (raw.length !== 10) return toast(t("tryAgain")); void db.distributors.update(id, { phone: raw }); setPad(false); }} />}
     </Sheet>
   );
 }

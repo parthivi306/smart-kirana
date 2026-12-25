@@ -17,6 +17,14 @@ export function remaining(batches: Batch[], txns: Txn[]): Map<string, number> {
   for (const b of batches) m.set(b.id, live.has(b.txnId) ? b.qtyIn : 0);
   for (const t of act) if (t.type === "sale" || t.type === "stockLoss")
     for (const l of t.lines) for (const a of l.allocs) m.set(a.batchId, (m.get(a.batchId) ?? 0) - a.qty);
+  // Two phones may sell from the same lot before they have seen each other's entries.
+  // What that lot cannot cover comes out of the item's other lots, so the total stays true.
+  const over = new Map<string, number>();
+  for (const b of batches) { const q = m.get(b.id)!; if (q < 0) { over.set(b.skuId, (over.get(b.skuId) ?? 0) - q); m.set(b.id, 0); } }
+  if (over.size) for (const b of fefoOrder(batches)) {
+    const need = over.get(b.skuId) ?? 0, take = Math.min(need, m.get(b.id)!);
+    if (take > 0) { m.set(b.id, m.get(b.id)! - take); over.set(b.skuId, need - take); }
+  }
   return m;
 }
 
@@ -59,26 +67,28 @@ export function suggestDiscount(price: number, cost: number | null): number | nu
 }
 
 /** Average base units sold per day over the last 14 days (or since the first sale). */
-export function dailyDemand(skuId: string, txns: Txn[], now: number): number {
-  const from = now - 14 * 86400000;
-  let qty = 0, first = now;
+/** Average sold per day over the last two weeks, for every item, in one pass over the khata. */
+export function demandBySku(txns: Txn[], now: number): Map<string, number> {
+  const from = now - 14 * 86400000, seen = new Map<string, { qty: number; first: number }>();
   for (const t of active(txns)) if (t.type === "sale" && t.at >= from && t.at <= now)
-    for (const l of t.lines) if (l.skuId === skuId) { qty += l.qty; first = Math.min(first, t.at); }
-  if (!qty) return 0;
-  return qty / Math.max(3, Math.ceil((now - first) / 86400000));
+    for (const l of t.lines) { const x = seen.get(l.skuId) ?? { qty: 0, first: now }; x.qty += l.qty; x.first = Math.min(x.first, t.at); seen.set(l.skuId, x); }
+  return new Map([...seen].filter(([, x]) => x.qty > 0).map(([id, x]) => [id, x.qty / Math.max(3, Math.ceil((now - x.first) / 86400000))]));
 }
+export const dailyDemand = (skuId: string, txns: Txn[], now: number) => demandBySku(txns, now).get(skuId) ?? 0;
 export function daysLeft(good: number, demand: number): number | null {
   return demand > 0 ? Math.floor(good / demand) : null;
 }
 
-export function balanceOf(customerId: string, txns: Txn[]): number {
-  let b = 0;
-  for (const t of active(txns)) if (t.customerId === customerId) {
-    if (t.type === "sale") b += t.udhaar;
-    if (t.type === "payment" || t.type === "badDebt") b -= t.total;
+/** What each customer still owes, in one pass over the khata. */
+export function balances(txns: Txn[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const t of active(txns)) if (t.customerId) {
+    const change = t.type === "sale" ? t.udhaar : t.type === "payment" || t.type === "badDebt" ? -t.total : 0;
+    if (change) m.set(t.customerId, (m.get(t.customerId) ?? 0) + change);
   }
-  return b;
+  return m;
 }
+export const balanceOf = (customerId: string, txns: Txn[]) => balances(txns).get(customerId) ?? 0;
 
 export interface Summary {
   expenses: number; sales: number; cash: number; upi: number; udhaar: number; collected: number; count: number;
@@ -294,9 +304,9 @@ export function expiryAlerts(b: Books, today: string): ExpiryAlert[] {
 }
 export interface LowStock { sku: Sku; good: number; days: number; perDay: number }
 export function lowStock(b: Books, now: number, limit = 3): LowStock[] {
-  const today = dayKey(now), left = remaining(b.batches, b.txns), out: LowStock[] = [];
+  const today = dayKey(now), left = remaining(b.batches, b.txns), demand = demandBySku(b.txns, now), out: LowStock[] = [];
   for (const sku of b.skus) {
-    const good = stockOf(sku.id, b.batches, left, today).good, perDay = dailyDemand(sku.id, b.txns, now);
+    const good = stockOf(sku.id, b.batches, left, today).good, perDay = demand.get(sku.id) ?? 0;
     const days = daysLeft(good, perDay);
     if (days !== null && days <= limit) out.push({ sku, good, days, perDay });
   }
@@ -309,8 +319,8 @@ export function orderList(b: Books, now: number): (LowStock & { order: number })
 export type Task = { kind: "collect"; customer: Customer; amount: number } | { kind: "expiry"; alert: ExpiryAlert } | { kind: "reorder"; low: LowStock };
 /** One of each kind first, then fill up to three. */
 export function threeTasks(b: Books, now: number): Task[] {
-  const today = dayKey(now);
-  const due = b.customers.map((c) => ({ kind: "collect" as const, customer: c, amount: balanceOf(c.id, b.txns) }))
+  const today = dayKey(now), owed = balances(b.txns);
+  const due = b.customers.map((c) => ({ kind: "collect" as const, customer: c, amount: owed.get(c.id) ?? 0 }))
     .filter((x) => x.amount > 0)
     .sort((x, y) => Number((y.customer.promised ?? "9999") <= today) - Number((x.customer.promised ?? "9999") <= today) || y.amount - x.amount);
   const exp = expiryAlerts(b, today).map((alert) => ({ kind: "expiry" as const, alert }));

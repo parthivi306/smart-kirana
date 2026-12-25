@@ -2,6 +2,13 @@
 
 A Hindi and English shop khata you run by speaking, tapping or taking a photo.
 
+## What it does
+- Sales, udhaar, goods, expenses and payments by voice, photo or big buttons. Nothing is written until the owner approves.
+- Stock with expiry (oldest sold first), running-out list, wholesaler khata, cash check, profit and loss.
+- Accounts with a mobile number and PIN: the khata is copied to PostgreSQL and follows him to a new phone. Works offline and catches up later.
+- UPI QR for the shop or for one customer's balance.
+- Shop loan readiness and a downloadable business statement. **Demo only: no lender is connected.**
+
 ## Run it
 Double-click `start.bat`, then open http://localhost:3000 in Chrome.
 
@@ -12,13 +19,26 @@ Double-click `start.bat`, then open http://localhost:3000 in Chrome.
 
 Without keys: voice uses Chrome's own speech service, sentences go through a basic rule-based reader, and photos open a labelled sample.
 
+## Accounts and the database
+The phone's own database (IndexedDB) is what the app reads and writes, so it works with no network. A signed-in shop also has a copy in PostgreSQL.
+
+- On a laptop nothing needs installing: PostgreSQL runs inside the app (PGlite) and keeps its files in `.data/`.
+- With `DATABASE_URL` set, that server is used instead.
+- To see the tables, double-click `tables.bat` (or `npm run tables`).
+
+Tables: `shops`, `sessions`, `login_failures`, `items`, `customers`, `suppliers`, `entries`, `entry_lines`, `batches`, `closings`, `loan_requests`. Entries are only ever added; a cancelled entry gets a reversing one.
+
+Sign-in: PINs and recovery codes are hashed with scrypt, sessions are hashed tokens in an HttpOnly cookie, and wrong tries are limited. Phone numbers are not yet verified by SMS.
+
 ## Open it on a phone with a link
 GitHub stores the code but cannot run this app, because it has a small server part. Vercel runs it free:
 1. Open https://vercel.com/new and choose Continue with GitHub.
 2. Pick `smart-kirana`, press Import, then Deploy. Change no settings.
 3. Open the link it gives you in Chrome on the phone. Menu > Add to Home screen installs it.
 
-The khata is saved separately on each phone or laptop. If you add the AI keys in Vercel, also set `ACCESS_CODE` (numbers only), or strangers could use up your credit.
+For accounts on that link, add a database: in the Vercel project open Storage, create a Postgres database (Neon), connect it to the project and redeploy. Without it the app still works, and says accounts are coming later.
+
+If you add the AI keys in Vercel, also set `ACCESS_CODE` (numbers only), or strangers could use up your credit.
 
 ## Try it on an Android phone with a cable
 The microphone only works on `https` or `localhost`, so use a USB cable:
@@ -33,10 +53,12 @@ The microphone only works on `https` or `localhost`, so use a USB cable:
 4. **No network (20 s).** Turn on airplane mode, speak, show the waiting entry.
 5. **3 jobs (20 s).** Expired bread > write off. Good Day biscuit > offer price, never below cost.
 6. **Munim ji (10 s).** "Is mahine ka munafa kitna hai?" Code calculates every number.
+7. **Lost phone (20 s).** Sign in on a second phone: the khata is there.
+8. **Loan (15 s).** Home > Shop loan. Say first that the lenders are made up.
 
 If the mic fails on stage, use the sample sentences at the bottom of Home.
 
 ## Tests
-`npm test` for shop logic. With the app running: `npm run eval`, `node tests/mic.mjs`, `node tests/queue.mjs`, `node tests/walk.mjs <folder>`, `node tests/features.mjs <folder> phone|laptop`.
+`npm test` covers the shop's sums, accounts, copying between phones and the PostgreSQL protocol. With the app running, the browser tests are `npm run eval`, `node tests/mic.mjs`, `node tests/queue.mjs`, `node tests/walk.mjs <folder>`, `node tests/features.mjs <folder> phone|laptop`, `node tests/account.mjs <folder>` and `node tests/edges.mjs <folder>`. The last two create shops, so run them against a throwaway database (`PGLITE_DIR`).
 
-The rate limit in `src/server/guard.ts` is per server copy, so it is only a light brake online.
+The rate limit on the AI routes (`src/server/guard.ts`) is per server copy, so it is only a light brake online. The sign-in limit is kept in the database.

@@ -204,3 +204,20 @@ describe("a known customer's name without 'ko' or 'for'", () => {
     expect(buildDraft(readBasic("2 maggi"), "2 maggi", books, "voice")?.customerId).toBeUndefined();
   });
 });
+
+describe("two phones selling before they sync", () => {
+  const lot = (id: string, qtyIn: number, expiry: string | null) => ({ id, skuId: "s", txnId: "in-" + id, qtyIn, cost: null, discount: null, expiry, at: 0 });
+  const entry = (id: string, type: "stockIn" | "sale", allocs: { batchId: string; qty: number; cost: null }[] = []) => ({ id, type, at: 0, recordedAt: 0, total: 0, cash: 0, upi: 0, udhaar: 0, actor: "owner" as const, source: "tap" as const, lines: allocs.length ? [{ skuId: "s", qty: 0, amount: 0, allocs, short: 0 }] : [] });
+  const lots = [lot("a", 5, "2030-01-01"), lot("b", 10, "none")];
+  const came = [entry("in-a", "stockIn"), entry("in-b", "stockIn")];
+  const sell = (id: string) => entry(id, "sale", [{ batchId: "a", qty: 4, cost: null }]);
+  it("keeps the total true when both took from the same lot", () => {
+    const left = remaining(lots, [...came, sell("phone1"), sell("phone2")]);
+    expect(left.get("a")).toBe(0);
+    expect(left.get("b")).toBe(7);
+  });
+  it("never goes below nothing", () => {
+    const left = remaining([lots[0]], [came[0], sell("phone1"), sell("phone2")]);
+    expect(left.get("a")).toBe(0);
+  });
+});

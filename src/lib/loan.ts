@@ -2,7 +2,7 @@
  * Loan readiness, worked out by code from the khata. DEMO: no lender is connected and nothing is sent.
  * The score is our own simple rule, not a credit score, and the offers below are made-up samples.
  */
-import { active, balanceOf, summarise, type Books } from "./engine";
+import { active, balances, summarise, type Books } from "./engine";
 import { addDays, dayKey, fmt } from "./money";
 
 export const MIN_DAYS = 14, MIN_SALE_DAYS = 10;
@@ -25,7 +25,7 @@ export function profile(b: Books, now: number): Profile {
     monthlySales: per30(s.sales), monthlyExpenses: per30(s.expenses),
     digitalPct: s.sales ? Math.round((s.upi * 100) / s.sales) : 0,
     recoveryPct: s.udhaar ? Math.min(100, Math.round((s.collected * 100) / s.udhaar)) : null,
-    udhaarNow: b.customers.reduce((n, c) => n + Math.max(0, balanceOf(c.id, b.txns)), 0),
+    udhaarNow: [...balances(b.txns).values()].reduce((n, x) => n + Math.max(0, x), 0),
   };
 }
 

@@ -9,7 +9,7 @@ export const SILENT_MS = 8_000; // after a click: nothing was said at all
 export const voiceError = (e: unknown) => ({ mic: "noMic", network: "voiceNet" } as const)[(e as Error).message as "mic" | "network"] ?? "tryAgain";
 export interface Heard { text?: string; clip?: Blob }
 export interface Session { stop(): Promise<Heard>; cancel(): void }
-export type Status = { claude: boolean; sarvam: boolean; locked: boolean } | null;
+export type Status = { claude: boolean; sarvam: boolean; locked: boolean; accounts?: boolean } | null;
 /** Only needed when the server has ACCESS_CODE set. */
 export const codeHeader = (): Record<string, string> => { const c = localStorage.getItem("accessCode"); return c ? { "x-access-code": c } : {}; };
 
