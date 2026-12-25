@@ -15,7 +15,8 @@ import { openMessage } from "./router";
 
 export function Khata() {
   const { t, books, cust, open, today, toast, owner } = useApp(), [q, setQ] = useState(""), [adding, setAdding] = useState(false);
-  const list = books.customers.map((c) => ({ c, b: balanceOf(c.id, books.txns) })).sort((x, y) => y.b - x.b), shown = list.filter((x) => searchHit(q, [x.c.name, ...x.c.aliases])), sum = list.reduce((n, x) => n + Math.max(0, x.b), 0);
+  const last = (id: string) => books.txns.reduce((n, x) => (x.customerId === id ? Math.max(n, x.recordedAt) : n), 0);
+  const list = books.customers.map((c) => ({ c, b: balanceOf(c.id, books.txns) })).sort((x, y) => y.b - x.b || last(y.c.id) - last(x.c.id)), shown = list.filter((x) => searchHit(q, [x.c.name, ...x.c.aliases])), sum = list.reduce((n, x) => n + Math.max(0, x.b), 0);
   return (
     <div className="space-y-4">
       <section className="ledger rounded-2xl py-3 pr-4"><h2 className="text-lg font-bold">{t("totalUdhaar")}</h2><p className="num text-5xl font-bold text-due">{fmt(sum)}</p></section>

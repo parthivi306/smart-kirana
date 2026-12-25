@@ -28,7 +28,7 @@ export function sound(word: string): string {
   return translit(word.toLowerCase())
     .replace(/[^a-z0-9]/g, "")
     .replace(/ee/g, "i").replace(/oo/g, "u").replace(/aa/g, "a").replace(/w/g, "v").replace(/ph/g, "f")
-    .replace(/z/g, "j").replace(/sh/g, "s").replace(/(.)\1+/g, "$1");
+    .replace(/z/g, "j").replace(/sh/g, "s").replace(/(.)\1+/g, "$1").replace(/ie$/, "i");
 }
 function near(a: string, b: string): boolean {
   if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;

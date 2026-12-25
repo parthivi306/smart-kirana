@@ -86,6 +86,8 @@ export function Confirm({ draft, clipId, sample }: { draft: Draft; clipId?: stri
             {!customer && who && <Tag>{d.customerCandidates?.length ? t("whichItem") : t("newCustomer", { name: "" }).replace(/[:\s]+$/, "")}</Tag>}
           </button>
         )}
+        {d.kind === "sale" && !due && !who && <button type="button" onClick={() => setPick({ p: "customer" })} className="ledger-row flex min-h-14 w-full items-center gap-2 text-left font-bold text-soft"><Plus />{t("addName")}</button>}
+        {d.kind === "sale" && !due && who && <button type="button" onClick={() => setD({ ...d, customerId: undefined, customerName: undefined, customerCandidates: [] })} className="ledger-row flex min-h-14 w-full items-center gap-2 text-left text-soft"><X size={20} />{t("removeName")}</button>}
         {out && <p className="ledger-row flex min-h-14 items-center text-2xl font-bold">{d.kind === "expense" ? (d.expense ? t(`x_${d.expense}`) : t("expense")) : supplier?.name.replace("Demo: ", "") ?? t("whichSupplier")}</p>}
         {d.lines.map((l) => {
           const e = lineOf(l.key), stock = d.kind === "stock";

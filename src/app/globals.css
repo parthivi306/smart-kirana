@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @theme {
   --color-ink: #1b2a6b; --color-ink-deep: #111c4d; --color-text: #161d3d; --color-soft: #4a5480;
-  --color-paper: #ffffff; --color-desk: #eaeffb; --color-rule: #cfd9f2; --color-margin: #e79aa8;
+  --color-paper: #ffffff; --color-desk: #f2f4fb; --color-rule: #dde3f4; --color-margin: #e79aa8;
   --color-gold: #ffb300; --color-gold-deep: #e09a00;
   --color-got: #0a6b34; --color-got-bg: #e0f4e8; --color-due: #b3131b; --color-due-bg: #fde7e8;
   --font-sans: var(--font-mukta), system-ui, sans-serif;
@@ -25,7 +25,9 @@ button { cursor: pointer; }
 .ledger-row { border-bottom: 1px solid var(--color-rule); }
 .mic { background: var(--color-gold); box-shadow: 0 6px 0 var(--color-gold-deep), 0 12px 24px rgb(17 28 77 / 0.25); transition: transform 0.1s, box-shadow 0.1s; }
 .mic[data-on="true"] { background: var(--color-due); color: #fff; transform: translateY(5px); box-shadow: 0 1px 0 #7d0b11, 0 0 0 12px rgb(179 19 27 / 0.18); }
-.soft { box-shadow: 0 1px 2px rgb(17 28 77 / 0.06), 0 4px 16px rgb(17 28 77 / 0.05); }
+.soft { box-shadow: 0 1px 2px rgb(17 28 77 / 0.05), 0 8px 24px rgb(17 28 77 / 0.06); }
+.hero { background: radial-gradient(120% 140% at 100% 0%, #3a52b4 0%, var(--color-ink) 45%, var(--color-ink-deep) 100%); box-shadow: 0 12px 28px rgb(17 28 77 / 0.22); }
+summary::-webkit-details-marker { display: none; }
 @media (min-width: 1024px) { button:not(:disabled):hover { filter: brightness(0.97); } * { scrollbar-width: thin; scrollbar-color: #a9b6dd transparent; } }
 .nosel { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (prefers-reduced-motion: no-preference) {

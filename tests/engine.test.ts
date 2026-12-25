@@ -187,3 +187,20 @@ describe("speech pieces", () => {
   it("Android repeats are not written twice", () => expect(joinHeard(["do", "do kilo", "do kilo aata"], true)).toBe("do kilo aata"));
   it("separate pieces are all kept", () => { expect(joinHeard(["do kilo aata", " ek tel"], true)).toBe("do kilo aata ek tel"); expect(joinHeard(["ek", " ek tel"], false)).toBe("ek ek tel"); });
 });
+
+describe("naming a customer", () => {
+  const who = (s: string) => readBasic(s).customer;
+  it("understands several ways of saying whose it is", () => {
+    for (const s of ["maggie packet 1 for abhinav", "add one maggi to abhinav's account", "abhinav took 2 kg sugar", "abhinav ke liye do maggi"]) expect(who(s), s).toBe("abhinav");
+    expect(who("मैगी का एक पैकेट अभिनव के लिए")).toBe("अभिनव");
+  });
+  it("maggie is the same as Maggi", () => expect(matchName("maggie", [{ id: "1" }], () => ["Maggi"])).toEqual(["1"]));
+});
+describe("a known customer's name without 'ko' or 'for'", () => {
+  it("is still picked up", async () => {
+    await seedDemo(); await db.customers.add({ id: "abh", name: "Abhinav", aliases: [], lang: "hi" });
+    const books = await loadBooks(), s = "Abhinav 2 maggi";
+    expect(buildDraft(readBasic(s), s, books, "voice")?.customerId).toBe("abh");
+    expect(buildDraft(readBasic("2 maggi"), "2 maggi", books, "voice")?.customerId).toBeUndefined();
+  });
+});

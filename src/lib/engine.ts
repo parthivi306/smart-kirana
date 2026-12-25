@@ -1,7 +1,7 @@
 // All shop arithmetic. Pure functions, no database, no AI. Covered by tests/engine.test.ts.
 import type { Alloc, Batch, Closing, Customer, Draft, DraftLine, Extraction, LossReason, PayMode, Sku, Txn, Unit } from "./types";
 import { addDays, amountFor, basis, dayKey, daysBetween, qtyFor, toBase } from "./money";
-import { matchName, suggestNames } from "./match";
+import { matchName, suggestNames, sound } from "./match";
 
 export interface Books { skus: Sku[]; batches: Batch[]; txns: Txn[]; customers: Customer[] }
 
@@ -180,6 +180,17 @@ export function buildDraft(x: Extraction, heard: string, books: Books, source: D
     } else line.amount = amt;
     return line;
   });
+  // "Abhinav 2 maggi" has no "ko" or "for": look for a customer we already know anywhere in what was said.
+  if (x.intent === "sale" && !x.customer) {
+    const itemWords = new Set(books.skus.flatMap((s) => [s.hi, s.en, ...s.aliases]).flatMap((n) => n.split(/\s+/)).map(sound));
+    const firstNames = new Set(books.customers.flatMap((c) => [c.name, ...c.aliases]).map((n) => sound(n.split(/\s+/)[0])).filter(Boolean));
+    const word = heard.split(/[\s,.]+/).find((w) => firstNames.has(sound(w)) && !itemWords.has(sound(w)));
+    if (word) {
+      const ids = matchName(word, books.customers, (c) => [c.name, ...c.aliases]);
+      if (ids.length === 1) d.customerId = ids[0];
+      else { d.customerName = word; d.customerCandidates = ids; }
+    }
+  }
   return d;
 }
 
@@ -248,7 +259,8 @@ export function evaluate(d: Draft, books: Books, today = dayKey(d.at)): Evaluate
     if (d.rest) { pay[d.rest] += total - given; if (total - given < 0) problems.add("mismatch"); }
     else if (d.cash === null && d.upi === null && d.udhaar === null) problems.add("pay");
     else if (given !== total) problems.add("mismatch");
-    if (pay.udhaar > 0 && !d.customerId && (!d.customerName || d.customerCandidates?.length)) problems.add("customer");
+    // A name he said must end up in that person's khata, however it was paid.
+    if (!d.customerId && (d.customerName ? d.customerCandidates?.length : pay.udhaar > 0)) problems.add("customer");
   }
   if (d.kind === "stock" && d.rest) { pay[d.rest] = sum; if (d.rest === "udhaar" && !d.supplierId) problems.add("supplier"); }
   if (d.kind === "expense" && !d.expense) problems.add("reason");

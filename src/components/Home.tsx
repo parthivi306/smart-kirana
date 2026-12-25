@@ -1,13 +1,13 @@
 "use client";
 import { useMemo } from "react";
-import { BadgePercent, Calculator, ClipboardList, Clock, HandCoins, PackagePlus, ScrollText, Truck, Wallet, WifiOff } from "lucide-react";
-import { emptyDraft, summarise, threeTasks } from "@/lib/engine";
+import { BadgePercent, Calculator, ChevronDown, ChevronRight, ClipboardList, Clock, HandCoins, PackagePlus, Truck, Wallet, WifiOff } from "lucide-react";
+import { balanceOf, emptyDraft, summarise, threeTasks } from "@/lib/engine";
 import { expiryText, when } from "@/lib/answers";
 import { fmt, fmtQty } from "@/lib/money";
 import type { Txn } from "@/lib/types";
 import { useApp, type Key } from "./ctx";
 import { Card, Empty, Tag } from "./ui";
-import { SalesChart, TopItems } from "./Extra";
+import { SalesChart } from "./Extra";
 
 export function TxnRow({ x }: { x: Txn }) {
   const { t, lang, books, sku, cust, open, dists } = useApp();
@@ -31,43 +31,47 @@ export function TxnRow({ x }: { x: Txn }) {
 
 const SAMPLES = ["शर्मा जी के नाम पे 2 किलो आटा और एक फॉर्च्यून तेल लिख दो", "50 rupaye ki cheeni cash", "Ramesh ko 450 ka saman, 200 cash, 150 UPI, baaki udhaar", "ek tel aur dedh kilo chawal", "10 packet Maggi 120 rupaye aaya", "Geeta ne 200 rupaye diye cash", "bijli ka bill 850 rupaye cash"];
 export function Home() {
-  const { t, lang, books, today, sku, cust, open, handleText, clips, online, settings, owner, wide } = useApp();
+  const { t, lang, books, today, sku, cust, open, handleText, clips, online, settings, owner, wide, go } = useApp();
   const s = useMemo(() => summarise(books, today, today), [books, today]);
   const tasks = useMemo(() => threeTasks(books, Date.now()), [books]);
-  const recent = useMemo(() => [...books.txns].sort((a, b) => b.recordedAt - a.recordedAt).slice(0, 6), [books.txns]);
+  const recent = useMemo(() => [...books.txns].sort((a, b) => b.recordedAt - a.recordedAt).slice(0, 4), [books.txns]);
+  const due = useMemo(() => books.customers.reduce((n, c) => n + Math.max(0, balanceOf(c.id, books.txns)), 0), [books]);
   const ready = clips.filter((c) => c.status === "ready").length;
-  const quick = ([[PackagePlus, "addStock", () => open({ k: "tap", kind: "stock" })], [Wallet, "addExpense", () => open({ k: "confirm", draft: emptyDraft("expense", "tap") })], [ClipboardList, "orderList", () => open({ k: "orders" })], [Calculator, "dayClose", () => open({ k: "dayclose" })], [Truck, "supplierKhata", () => open({ k: "suppliers" })], [ScrollText, "allEntries", () => open({ k: "history" })]] as const).filter(([, k]) => owner || (k !== "dayClose" && k !== "supplierKhata"));
+  const quick = ([[PackagePlus, "addStock", "bg-got-bg text-got", () => open({ k: "tap", kind: "stock" })], [Wallet, "addExpense", "bg-due-bg text-due", () => open({ k: "confirm", draft: emptyDraft("expense", "tap") })], [ClipboardList, "orderList", "bg-desk text-ink", () => open({ k: "orders" })], [Calculator, "dayClose", "bg-gold/25 text-ink-deep", () => open({ k: "dayclose" })]] as const).filter(([, k]) => owner || k !== "dayClose");
   const notes = <>
-      {!online && <p className="flex items-center gap-2 rounded-xl bg-ink-deep p-3 font-bold text-white"><WifiOff className="shrink-0" />{t("offline")}</p>}
-      {clips.length > 0 && <button type="button" onClick={() => open({ k: "pending" })} className="flex min-h-14 w-full items-center gap-2 rounded-xl bg-gold px-4 text-left font-bold text-ink-deep"><Clock className="shrink-0" />{ready ? t("pending", { n: ready }) : t("waitingNet", { n: clips.length })}</button>}
-
+      {!online && <p className="flex items-center gap-2 rounded-2xl bg-ink-deep p-3 font-bold text-white"><WifiOff className="shrink-0" />{t("offline")}</p>}
+      {clips.length > 0 && <button type="button" onClick={() => open({ k: "pending" })} className="flex min-h-14 w-full items-center gap-2 rounded-2xl bg-gold px-4 text-left font-bold text-ink-deep"><Clock className="shrink-0" />{ready ? t("pending", { n: ready }) : t("waitingNet", { n: clips.length })}</button>}
   </>;
-  const summary = <section className="ledger rounded-2xl pt-3 pr-4 pb-1">
-        <div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">{t("todaySale")}</h2><span className="text-base text-soft">{t("entries", { n: s.count })}</span></div>
-        <p className="num ledger-row pb-1 text-5xl font-bold text-ink">{fmt(s.sales)}</p>
-        <dl className="flex flex-wrap justify-between gap-x-3 py-2">
-          {(["cash", "upi", "udhaar"] as const).map((k) => <div key={k}><dt className="text-base text-soft">{t(k)}</dt><dd className={`num text-lg font-bold ${k === "udhaar" ? "text-due" : "text-got"}`}>{fmt(s[k])}</dd></div>)}
+  const summary = <section className="hero overflow-hidden rounded-3xl text-white">
+      <div className="p-5 pb-4">
+        <div className="flex items-baseline justify-between gap-2"><h2 className="text-lg font-semibold text-white/80">{t("todaySale")}</h2><span className="text-base text-white/70">{t("entries", { n: s.count })}</span></div>
+        <p className="num mt-1 text-6xl leading-none font-bold">{fmt(s.sales)}</p>
+        <dl className="mt-4 grid grid-cols-3 gap-2">
+          {(["cash", "upi", "udhaar"] as const).map((k) => <div key={k} className="min-w-0 rounded-2xl bg-white/12 px-2 py-2"><dt className="text-base text-white/75">{t(k)}</dt><dd className="num text-lg font-bold">{fmt(s[k])}</dd></div>)}
         </dl>
-        {s.collected > 0 && <p className="border-t border-rule py-2 text-base">{t("collected")}: <b className="num text-got">{fmt(s.collected)}</b></p>}
-      </section>;
+        {s.collected > 0 && <p className="mt-3 text-base text-white/85">{t("collected")}: <b className="num">{fmt(s.collected)}</b></p>}
+      </div>
+      <button type="button" onClick={() => go("khata")} className="flex min-h-14 w-full items-center gap-2 bg-gold px-5 text-left font-bold text-ink-deep"><HandCoins className="shrink-0" /><span className="flex-1">{t("toCollect")}</span><span className="num text-2xl">{fmt(due)}</span><ChevronRight className="shrink-0" /></button>
+    </section>;
   const jobs = <section>
-        <h2 className="mb-2 text-xl font-bold">{t("threeTasks")}</h2>
+        <h2 className="mb-2 px-1 text-xl font-bold">{t("threeTasks")}</h2>
         {!tasks.length && <Empty>{t("noTasks")}</Empty>}
-        <ol className="space-y-2">
+        <ol className="soft divide-y divide-rule rounded-3xl bg-white px-3">
           {tasks.map((k, i) => {
-            const v = k.kind === "collect" ? { I: HandCoins, c: "text-due", a: t("taskCollect", { name: cust(k.customer), amt: fmt(k.amount) }), b: k.customer.promised ? t("taskLate", { d: when(t, k.customer.promised, today) }) : t("taskNoDate"), btn: t("remind"), go: () => open({ k: "customer", id: k.customer.id }) }
-              : k.kind === "expiry" ? { I: BadgePercent, c: "text-due", a: t("taskExpiry", { item: sku(k.alert.sku), qty: fmtQty(k.alert.qty, k.alert.sku.unit, lang), when: expiryText(t, k.alert.batch.expiry!, today) }), b: "", btn: t("see"), go: () => open({ k: "sku", id: k.alert.sku.id }) }
-              : { I: Truck, c: "text-ink", a: t("taskReorder", { item: sku(k.low.sku), when: k.low.days <= 0 ? t("today") : k.low.days === 1 ? t("tomorrow") : t("inDays", { n: k.low.days }) }), b: t("left", { q: fmtQty(k.low.good, k.low.sku.unit, lang) }), btn: t("reorder"), go: () => open({ k: "supplier", id: k.low.sku.id }) };
-            return <li key={i} className="flex items-center gap-3 soft rounded-2xl bg-white p-3"><v.I size={30} className={`shrink-0 ${v.c}`} /><div className="min-w-0 flex-1"><p className="font-bold leading-snug">{v.a}</p>{v.b && <p className="text-base text-soft">{v.b}</p>}</div><button type="button" onClick={v.go} className="min-h-14 shrink-0 rounded-xl bg-ink px-3 font-bold text-white active:bg-ink-deep">{v.btn}</button></li>;
+            const v = k.kind === "collect" ? { I: HandCoins, c: "bg-due-bg text-due", a: t("taskCollect", { name: cust(k.customer), amt: fmt(k.amount) }), b: k.customer.promised ? t("taskLate", { d: when(t, k.customer.promised, today) }) : t("taskNoDate"), btn: t("remind"), go: () => open({ k: "customer", id: k.customer.id }) }
+              : k.kind === "expiry" ? { I: BadgePercent, c: "bg-gold/25 text-ink-deep", a: t("taskExpiry", { item: sku(k.alert.sku), qty: fmtQty(k.alert.qty, k.alert.sku.unit, lang), when: expiryText(t, k.alert.batch.expiry!, today) }), b: "", btn: t("see"), go: () => open({ k: "sku", id: k.alert.sku.id }) }
+              : { I: Truck, c: "bg-desk text-ink", a: t("taskReorder", { item: sku(k.low.sku), when: k.low.days <= 0 ? t("today") : k.low.days === 1 ? t("tomorrow") : t("inDays", { n: k.low.days }) }), b: t("left", { q: fmtQty(k.low.good, k.low.sku.unit, lang) }), btn: t("reorder"), go: () => open({ k: "supplier", id: k.low.sku.id }) };
+            return <li key={i} className="flex items-center gap-3 py-3"><span className={`grid size-12 shrink-0 place-items-center rounded-full ${v.c}`}><v.I size={26} /></span><div className="min-w-0 flex-1"><p className="font-bold leading-snug">{v.a}</p>{v.b && <p className="text-base text-soft">{v.b}</p>}</div><button type="button" onClick={v.go} className="min-h-14 shrink-0 rounded-2xl border-2 border-rule px-3 font-bold text-ink active:bg-desk">{v.btn}</button></li>;
           })}
         </ol>
       </section>;
-  const latest = <section><div className="mb-2 flex items-center justify-between"><h2 className="text-xl font-bold">{t("recent")}</h2><button type="button" onClick={() => open({ k: "history" })} className="min-h-12 px-2 font-bold text-ink underline underline-offset-4">{t("allEntries")}</button></div>
-        {recent.length ? <div className="ledger rounded-2xl pr-2">{recent.map((x) => <TxnRow key={x.id} x={x} />)}</div> : <Empty>{t("noEntries")}</Empty>}
+  const latest = <section><div className="mb-2 flex items-center justify-between px-1"><h2 className="text-xl font-bold">{t("recent")}</h2><button type="button" onClick={() => open({ k: "history" })} className="min-h-14 px-2 font-bold text-ink">{t("allEntries")} ›</button></div>
+        {recent.length ? <div className="recent soft rounded-3xl bg-white px-4">{recent.map((x) => <TxnRow key={x.id} x={x} />)}</div> : <Empty>{t("noEntries")}</Empty>}
       </section>;
-  const samples = settings.demo && <Card><p className="mb-2 flex items-center justify-between gap-2 font-bold">{t("tryThese")}<Tag>{t("demo")}</Tag></p>
-        <div className="space-y-2">{SAMPLES.map((x) => <button key={x} type="button" disabled={!online} onClick={() => void handleText(x)} className="block min-h-14 w-full rounded-xl bg-desk px-3 py-2 text-left leading-snug disabled:opacity-50">“{x}”</button>)}</div></Card>;
-  const work = <section><h2 className="mb-2 text-xl font-bold">{t("quick")}</h2><div className="grid grid-cols-3 gap-2">{quick.map(([I, k, go]) => <button key={k} type="button" onClick={go} className="soft flex min-h-24 flex-col items-center justify-center gap-1 rounded-2xl bg-white p-2 text-center text-base leading-tight font-bold text-ink"><I size={28} />{t(k)}</button>)}</div></section>;
-  if (wide) return <div className="space-y-5">{notes}<div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start gap-5"><div className="space-y-5">{summary}{work}{owner && <SalesChart />}{owner && <TopItems />}</div><div className="space-y-5">{jobs}{latest}{samples}</div></div></div>;
-  return <div className="space-y-4">{notes}{summary}{jobs}{work}{owner && <SalesChart />}{latest}{owner && <TopItems />}{samples}</div>;
+  const samples = settings.demo && <details className="soft group rounded-3xl bg-white px-4">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 font-bold"><span className="flex-1">{t("tryThese")}</span><Tag>{t("demo")}</Tag><ChevronDown className="shrink-0 group-open:rotate-180" /></summary>
+      <div className="space-y-2 pb-4">{SAMPLES.map((x) => <button key={x} type="button" disabled={!online} onClick={() => void handleText(x)} className="block min-h-14 w-full rounded-2xl bg-desk px-3 py-2 text-left leading-snug disabled:opacity-50">“{x}”</button>)}</div></details>;
+  const work = <section className={`soft grid gap-1 rounded-3xl bg-white p-2 ${owner ? "grid-cols-4" : "grid-cols-3"}`}>{quick.map(([I, k, tone, run]) => <button key={k} type="button" onClick={run} className="flex min-h-24 flex-col items-center justify-start gap-2 rounded-2xl px-1 py-2 text-center text-base leading-tight font-bold text-ink active:bg-desk"><span className={`grid size-14 place-items-center rounded-2xl ${tone}`}><I size={28} /></span>{t(k)}</button>)}</section>;
+  if (wide) return <div className="space-y-5">{notes}<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-6"><div className="space-y-5">{summary}{work}{owner && <SalesChart />}</div><div className="space-y-5">{jobs}{latest}{samples}</div></div></div>;
+  return <div className="space-y-5">{notes}{summary}{work}{jobs}{latest}{samples}</div>;
 }

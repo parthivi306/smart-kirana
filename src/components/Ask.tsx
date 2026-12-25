@@ -3,8 +3,9 @@ import { useEffect, useRef } from "react";
 import { Volume2 } from "lucide-react";
 import { useApp } from "./ctx";
 import { Chip } from "./ui";
+import { SalesChart, TopItems } from "./Extra";
 export function Ask() {
-  const { t, answers, handleText, say, online } = useApp(), end = useRef<HTMLDivElement>(null);
+  const { t, answers, handleText, say, online, owner } = useApp(), end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [answers.length]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -15,6 +16,7 @@ export function Ask() {
         <div className="ledger max-w-[95%] rounded-2xl rounded-bl-sm py-3 pr-3"><p className="text-xl font-semibold leading-snug">{x.a}</p><div className="mt-1 flex items-center justify-between"><button type="button" onClick={() => say(x.a, true)} className="flex min-h-14 items-center gap-2 font-bold text-ink"><Volume2 />{t("listen")}</button></div></div>
       </div>)}</div>
       <div ref={end} />
+      {owner && !answers.length && <><SalesChart /><TopItems /></>}
     </div>
   );
 }

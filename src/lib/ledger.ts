@@ -17,7 +17,7 @@ export async function approve(draft: Draft, actor: Actor): Promise<Txn> {
     const books = await loadBooks();
     const d = { ...draft }, ev = evaluate(d, books);
     if (!ev.ok) throw new Error("incomplete: " + ev.problems.join(","));
-    if (!d.customerId && d.customerName && ev.pay.udhaar > 0) {
+    if (d.kind === "sale" && !d.customerId && d.customerName) {
       const c: Customer = { id: newId(), name: d.customerName, aliases: [], lang: "hi" };
       await db.customers.add(c); d.customerId = c.id;
     }

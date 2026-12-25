@@ -30,8 +30,8 @@ map("#paid", "diye diya diyaa दिए दिये दिया jama जमा
 map("#ask", "kitna kitne kitni kya kaun kaunsa kaunsi kaunse कौनसा कौनसी कौनसे kab कितना कितने कितनी क्या कौन कब how what");
 map("half", "aadha adha aadhaa आधा half"); map("quarter", "paav pav pao पाव"); map("sawa", "sawa sava सवा"); map("dedh", "dedh dedh derh डेढ़ डेढ"); map("dhai", "dhai dhaai adhai ढाई अढ़ाई");
 map("paune", "paune pauna पौने पौना"); map("sadhe", "sadhe saadhe साढ़े साढे"); map("sau", "sau सौ hundred"); map("hazaar", "hazaar hazar हज़ार हजार thousand");
-map("#to", "to for from"); map("#udhaar", "credit"); map("", "add in list the write put entry note on my account karo karna of sold sell gave jodo जोड़ो जोड़");
-map("", "pe par पे पर mein me में se से hai है hain हैं ho हो gaya gaye gayi गया गए गई ji जी likh likho लिख लिखो de den dena दे देना wala wali वाला वाली bhi भी please bhaiya भैया le liya लिया ले becha bika beche बेचा बिका बेचे sale bhai भाई the था थे naya नया nikla nikle nikli निकला निकले निकली hua hui huye hone हुआ हुई हुए होने kiya kiye किया किए");
+map("#to", "to for from"); map("#udhaar", "credit"); map("#took", "took takes bought"); map("", "add in list the write put entry note on my account karo karna of sold sell gave jodo जोड़ो जोड़");
+map("", "li pe par पे पर mein me में se से hai है hain हैं ho हो gaya gaye gayi गया गए गई ji जी likh likho लिख लिखो de den dena दे देना wala wali वाला वाली bhi भी please bhaiya भैया le liya लिया ले becha bika beche बेचा बिका बेचे sale bhai भाई the था थे naya नया nikla nikle nikli निकला निकले निकली hua hui huye hone हुआ हुई हुए होने kiya kiye किया किए");
 
 const LOSS: [LossReason, RegExp][] = [
   ["expired", /expir|एक्सपायर|expiry|sad ga|सड़/], ["defective", /defect|kharab|ख़राब|खराब/],
@@ -44,8 +44,9 @@ const EXPENSE: ["rent" | "power" | "salary" | "transport" | "other", RegExp][] =
 type Tok = { n?: number; t: string; raw: string; quarter?: boolean };
 
 function tokenise(text: string): Tok[] {
-  let s = text.toLowerCase().normalize("NFC").replace(/[०-९]/g, (d) => String("०१२३४५६७८९".indexOf(d)));
+  let s = text.toLowerCase().normalize("NFC").replace(/['’]s(?=[\s.,!?]|$)/g, "").replace(/[०-९]/g, (d) => String("०१२३४५६७८९".indexOf(d)));
   s = s.replace(/(\d),(?=\d{2,3}\b)/g, "$1").replace(/₹/g, " ₹ ").replace(/(\d)([a-z\u0900-\u097f])/g, "$1 $2").replace(/[।?!;:"'()]/g, " ").replace(/\.(?!\d)/g, " ").replace(/,/g, " , ");
+  s = s.replace(/['’]s(?=\s|$)/g, "").replace(/\bparle[\s-]*(g|ji)\b/g, "parle").replace(/(^|\s)(ke|के)\s+(liye|lie|लिए|लिये)(?=\s|$)/g, "$1#for");
   // "likh do" is a request, not the number two.
   s = s.replace(/(likh|kar|de|daal|dal|laga|chadha|लिख|कर|दे|डाल|लगा|चढ़ा)\s+(do|दो|dena|देना|dijiye|दीजिए)(?=\s|$)/g, " ");
   const raw = s.split(/\s+/).filter(Boolean), out: Tok[] = [];
@@ -105,7 +106,7 @@ export function readBasic(text: string): Extraction {
   // Who: "Sharma ji ke naam", "Ramesh ko", "Ramesh ne"
   let used = new Set<number>();
   for (let i = 0; i < tk.length && !x.customer; i++) {
-    const mark = tk[i].t === "#ne" || tk[i].t === "#ko" || (tk[i].t === "#of" && ["#name", "#udhaar"].includes(tk[i + 1]?.t)) || (has("#ask") && tk[i].t === "#of");
+    const mark = tk[i].t === "#ne" || tk[i].t === "#ko" || tk[i].t === "#for" || (tk[i].t === "#of" && ["#name", "#udhaar"].includes(tk[i + 1]?.t)) || (has("#ask") && tk[i].t === "#of");
     if (!mark) continue;
     let j = i - 1;
     while (j >= 0 && isWord(tk[j])) j--;
@@ -117,7 +118,7 @@ export function readBasic(text: string): Extraction {
 
   // English order: "2 kg sugar to Sharma", "Ramesh paid 200 cash"
   if (!x.customer && !has("#ask")) {
-    const i = tk.findIndex((k) => k.t === "#to"), p = tk.findIndex((k) => k.t === "#paid");
+    const i = tk.findIndex((k) => k.t === "#to"), p = tk.findIndex((k) => k.t === "#paid" || k.t === "#took");
     if (i >= 0 && isWord(tk[i + 1])) { let j = i + 1; while (isWord(tk[j])) j++; x.customer = tk.slice(i + 1, j).map((k) => k.raw.replace(/['’]s$/, "")).join(" "); for (let k = i; k < j; k++) used.add(k); }
     else if (p > 0 && tk.slice(0, p).every(isWord)) { x.customer = tk.slice(0, p).map((k) => k.raw).join(" "); for (let k = 0; k < p; k++) used.add(k); }
   }
