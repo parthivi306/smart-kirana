@@ -5,4 +5,5 @@ import { hi } from "./hi";
 export const LANGS: Record<Lang, Strings> = { hi, en };
 export type Key = keyof Strings;
 export type T = (key: Key, vars?: Record<string, string | number>) => string;
-export const makeT = (lang: Lang): T => (key, vars = {}) => LANGS[lang][key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
+// "{entry|entries}" takes the first word when n is 1, else the second.
+export const makeT = (lang: Lang): T => (key, vars = {}) => LANGS[lang][key].replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, one, many) => (Number(vars.n) === 1 ? one : many)).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));

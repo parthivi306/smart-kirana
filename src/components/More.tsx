@@ -69,7 +69,7 @@ export function Report() {
   const row = (l: string, v: number, c = "") => <div className="ledger-row flex min-h-12 items-center justify-between"><span>{l}</span><b className={`num text-xl ${c}`}>{fmt(v)}</b></div>;
   return (
     <Sheet title={t("report")}><div className="space-y-4">
-      <div className="flex gap-2 no-bar overflow-x-auto">{(["today", "week", "month"] as const).map((x) => <Chip key={x} on={p === x} onClick={() => setP(x)}>{t(`p_${x}`)}</Chip>)}</div>
+      <div className="grid grid-cols-3 gap-2 [&>button]:px-2">{(["today", "week", "month"] as const).map((x) => <Chip key={x} on={p === x} onClick={() => setP(x)}>{t(`p_${x}`)}</Chip>)}</div>
       <section className="ledger rounded-2xl py-2 pr-4">{row(t("salesL"), s.sales)}{row(t("cogsL"), -s.cogs)}{row(t("lossL"), -s.loss, "text-due")}{row(t("expensesL"), -s.expenses, "text-due")}{s.unknownCostSales > 0 && row(t("costUnknown"), -s.unknownCostSales, "text-soft")}<div className="flex items-baseline justify-between pt-3 pb-1"><b className="text-xl">{t("marginL")}</b><b className={`num text-4xl ${s.margin < 0 ? "text-due" : "text-got"}`}>{fmt(s.margin)}</b></div>{s.unknownCostSales > 0 && <p className="text-base text-soft">{t("a_unknown", { amt: fmt(s.unknownCostSales) })}</p>}</section>
       <SalesChart /><TopItems />
       {settings.plan === "pro" ? <section className="ledger rounded-2xl py-2 pr-4"><h3 className="text-xl font-bold">{t("lossL")}</h3>{(Object.keys(s.byReason) as LossReason[]).map((r) => <div key={r}>{row(t(`r_${r}` as Key), s.byReason[r], s.byReason[r] ? "text-due" : "")}</div>)}</section>

@@ -46,9 +46,9 @@ export function Home() {
   const summary = <section className="hero overflow-hidden rounded-3xl text-white">
       <div className="p-5 pb-4">
         <div className="flex items-baseline justify-between gap-2"><h2 className="text-lg font-semibold text-white/80">{t("todaySale")}</h2><span className="text-base text-white/70">{t("entries", { n: s.count })}</span></div>
-        <p className="num mt-1 text-6xl leading-none font-bold tracking-tight">{fmt(s.sales)}</p>
-        <dl className="mt-4 grid grid-cols-3 gap-2">
-          {(["cash", "upi", "udhaar"] as const).map((k) => <div key={k} className="min-w-0 rounded-2xl border border-white/15 bg-white/10 px-2 py-2"><dt className="text-base text-white/75">{t(k)}</dt><dd className="num text-lg font-bold">{fmt(s[k])}</dd></div>)}
+        <p className={`num mt-1 leading-none font-bold tracking-tight ${fmt(s.sales).length > 11 ? "text-4xl" : fmt(s.sales).length > 9 ? "text-5xl" : "text-6xl"}`}>{fmt(s.sales)}</p>
+        <dl className="mt-4 flex flex-wrap gap-2">
+          {(["cash", "upi", "udhaar"] as const).map((k) => <div key={k} className="min-w-max flex-1 rounded-2xl border border-white/15 bg-white/10 px-2 py-2"><dt className="text-base text-white/75">{t(k)}</dt><dd className="num text-lg font-bold">{fmt(s[k])}</dd></div>)}
         </dl>
         {s.collected > 0 && <p className="mt-3 text-base text-white/85">{t("collected")}: <b className="num">{fmt(s.collected)}</b></p>}
       </div>
