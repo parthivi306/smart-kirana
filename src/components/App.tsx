@@ -1,0 +1,164 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { BookUser, House, Lock as LockIcon, Menu, MessageCircleQuestion, Package, Undo2, Volume2, VolumeX } from "lucide-react";
+import { db, DEFAULTS, patchSettings } from "@/lib/db";
+import { buildDraft, summarise } from "@/lib/engine";
+import { loadBooks, runDueJobs, undo } from "@/lib/ledger";
+import { answer, custName, skuName } from "@/lib/answers";
+import { checkPin } from "@/lib/pin";
+import { seedDemo } from "@/lib/seed";
+import { dayKey, fmt } from "@/lib/money";
+import { codeHeader, parse, speak, transcribe, type Status } from "@/lib/voice";
+import { LANGS, makeT } from "@/i18n";
+import type { Actor, Lang, Settings } from "@/lib/types";
+import { AppCtx, useApp as ctxHook, type Ctx, type Sheet as SheetT, type Tab } from "./ctx";
+import { Btn, NumPad, Tag } from "./ui";
+import { MicDock } from "./Mic";
+import { Home } from "./Home";
+import { CustomerSheet, Khata } from "./Khata";
+import { SkuSheet, Stock, SupplierSheet } from "./Stock";
+import { Ask } from "./Ask";
+import { Confirm } from "./Confirm";
+import { TapEntry } from "./TapEntry";
+import { Snap } from "./Snap";
+import { DayClose, History, Orders, SupplierKhata, Suppliers, TxnSheet } from "./Extra";
+import { More, Outbox, Pending, Report } from "./More";
+
+const IDLE_LOCK = 5 * 60_000;
+export default function App() {
+  const settings = useLiveQuery(async () => ({ ...DEFAULTS, ...(await db.settings.get("main")) }) as Settings, []);
+  const books = useLiveQuery(loadBooks, []), dists = useLiveQuery(() => db.distributors.toArray(), []) ?? [];
+  const clips = useLiveQuery(() => db.clips.orderBy("at").toArray(), []) ?? [];
+  const [tab, setTab] = useState<Tab>("home"), [sheet, setSheet] = useState<SheetT | null>(null), [actor, setActor] = useState<Actor | null>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => { const m = matchMedia("(min-width: 1024px)"), f = () => setWide(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  const [status, setStatus] = useState<Status>(null), [net, setNet] = useState(true), [msg, setMsg] = useState<{ text: string; undoId?: string } | null>(null);
+  const [q, setQ] = useState<{ text: string; yes: () => void } | null>(null), [answers, setAnswers] = useState<Ctx["answers"]>([]);
+  const lang = settings?.lang ?? "hi", t = useMemo(() => makeT(lang), [lang]), today = dayKey(Date.now());
+
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  // Are we online, and which keys does the server have?
+  useEffect(() => {
+    const check = () => { setNet(navigator.onLine); if (navigator.onLine) fetch("/api/status", { headers: codeHeader() }).then((r) => r.json()).then(setStatus).catch(() => setNet(false)); };
+    check(); window.addEventListener("online", check); window.addEventListener("offline", check);
+    void navigator.storage?.persist?.();
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js");
+    return () => { window.removeEventListener("online", check); window.removeEventListener("offline", check); };
+  }, []);
+  // The phone's Back button closes the open sheet instead of leaving the app.
+  const shown = useRef(false);
+  const open = useCallback((s: SheetT) => { if (!shown.current) { history.pushState({ sheet: 1 }, ""); shown.current = true; } setMsg(null); setSheet(s); }, []);
+  const close = useCallback(() => { setSheet(null); if (shown.current) { shown.current = false; history.back(); } }, []);
+  useEffect(() => { const f = () => { shown.current = false; setSheet(null); }; window.addEventListener("popstate", f); return () => window.removeEventListener("popstate", f); }, []);
+  useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), msg.undoId ? 6000 : 4000); return () => clearTimeout(id); }, [msg]);
+
+  // Lock after five idle minutes, when a PIN is set
+  const locked = !!settings?.pin && actor === null, lock = useCallback(() => setActor(null), []);
+  useEffect(() => {
+    if (!settings?.pin || actor === null) return;
+    let last = Date.now(); const touch = () => (last = Date.now()), id = setInterval(() => Date.now() - last > IDLE_LOCK && lock(), 5000);
+    const vis = () => { if (!document.hidden && Date.now() - last > IDLE_LOCK) lock(); };
+    window.addEventListener("pointerdown", touch); document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(id); window.removeEventListener("pointerdown", touch); document.removeEventListener("visibilitychange", vis); };
+  }, [settings?.pin, actor, lock]);
+  const owner = settings?.pin ? actor === "owner" : true;
+
+  // Clips spoken without network: read them one by one, oldest first
+  const working = useRef(false);
+  useEffect(() => {
+    if (!net || !status?.sarvam || !books || working.current) return;
+    const c = clips.find((x) => x.status === "queued" || x.status === "working" || (x.status === "failed" && x.tries < 5));
+    if (!c) return;
+    working.current = true;
+    void (async () => {
+      try {
+        if (c.tries) await new Promise((r) => setTimeout(r, 3000 * c.tries));
+        const text = c.text ?? (await transcribe(c.audio)), { result } = await parse(text), d = buildDraft(result, text, books, "voice", c.at, c.prices);
+        working.current = false;
+        await db.clips.update(c.id, { status: "ready", text, draft: d ? { ...d, id: c.id } : undefined });
+      } catch { working.current = false; await db.clips.update(c.id, { status: "failed", tries: c.tries + 1 }); }
+    })();
+  }, [net, status, clips, books]);
+
+  const ready = !!settings?.onboarded && !!books;
+  useEffect(() => {
+    if (!ready || settings!.plan !== "pro" || settings!.lastJobs === today) return;
+    const s = summarise(books!, today, today);
+    void runDueJobs(today, t("summaryMsg", { total: fmt(s.sales), cash: fmt(s.cash), upi: fmt(s.upi), udhaar: fmt(s.udhaar) }), (c, a) => makeT(c.lang)("remindText", { name: custName(c, c.lang), amt: fmt(a) }));
+  }, [ready, settings, books, today, t]);
+
+  if (!settings || !books) return <main className="grid min-h-dvh place-items-center text-2xl font-bold">Smart Kirana</main>;
+  const toast: Ctx["toast"] = (text, undoId) => setMsg({ text, undoId });
+  const say: Ctx["say"] = (x, force) => { if (force || settings.voiceOn) speak(x, lang); };
+  const ctx: Ctx = {
+    t, lang, books, dists, settings, actor: owner ? "owner" : "helper", owner, status, online: net, wide, today, clips, open, close, toast, say, lock, answers, go: setTab,
+    ask: (text, yes) => setQ({ text, yes }), sku: (s) => skuName(s, lang), cust: (c) => custName(c, lang),
+    async handleText(text) {
+      try {
+        const { result } = await parse(text);
+        if (result.intent === "question") {
+          const a = answer(result, books, t, lang, owner);
+          setAnswers((o) => [...o, { q: text, a }]); setTab("ask");
+          say(a); return;
+        }
+        const d = buildDraft(result, text, books, "voice");
+        if (d) open({ k: "confirm", draft: d }); else toast(`“${text}” · ${t("notClear")}`);
+      } catch (e) { console.error(e); toast(t("tryAgain")); }
+    },
+  };
+  if (!settings.onboarded) return <AppCtx value={ctx}><Welcome /></AppCtx>;
+  if (locked) return <AppCtx value={ctx}><LockScreen onOpen={setActor} /></AppCtx>;
+  const tabs = [["home", House], ["khata", BookUser], ["stock", Package], ["ask", MessageCircleQuestion]] as const;
+  return (
+    <AppCtx value={ctx}>
+      <div className="flex h-dvh bg-desk">
+        {wide && <aside className="flex w-64 shrink-0 flex-col gap-1 overflow-y-auto bg-ink p-4 text-white">
+          <div className="mb-4 flex items-center gap-3 px-2"><img src="/icon.svg" alt="" className="size-12 rounded-xl border border-white/20" /><p className="leading-tight"><b className="font-display text-xl">Smart Kirana</b><span className="block text-base text-white/75">{t("tagline")}</span></p></div>
+          <nav className="space-y-1">{tabs.map(([k, I]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-4 text-lg font-bold ${tab === k ? "bg-white text-ink" : "text-white"}`}><I />{t(k)}</button>)}</nav>
+          <MicDock />
+        </aside>}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className={`flex items-center ${wide ? "border-b border-rule bg-white px-8 py-1 text-ink" : "bg-ink pl-4 text-white"}`} style={{ paddingTop: "env(safe-area-inset-top)" }}>
+            <h1 className="flex min-w-0 flex-1 items-center gap-2 text-2xl font-bold"><span className="truncate">{tab === "home" ? t("shop") : t(tab)}</span>{settings.demo && tab === "home" && <span className="shrink-0"><Tag>{t("demo")}</Tag></span>}{!owner && <Tag>{t("helperMode")}</Tag>}</h1>
+            <button type="button" onClick={() => void patchSettings({ lang: lang === "hi" ? "en" : "hi" })} className={`min-h-11 rounded-lg border-2 px-2 text-base font-bold ${wide ? "border-rule" : "border-white/40"}`}>{t("otherLang")}</button>
+            <button type="button" aria-pressed={settings.voiceOn} aria-label={t(settings.voiceOn ? "voiceOn" : "voiceOff")} onClick={() => { speechSynthesis?.cancel(); void patchSettings({ voiceOn: !settings.voiceOn }); }} className="grid size-14 place-items-center">{settings.voiceOn ? <Volume2 /> : <VolumeX />}</button>
+            <button type="button" onClick={() => open({ k: "more" })} className="flex min-h-14 w-16 flex-col items-center justify-center text-base leading-tight font-bold"><Menu />{t("more")}</button>
+          </header>
+          <main className="flex-1 overflow-y-auto p-4 pb-16 lg:p-8"><div className="mx-auto max-w-6xl">{tab === "home" ? <Home /> : tab === "khata" ? <Khata /> : tab === "stock" ? <Stock /> : <Ask />}</div></main>
+          {!wide && (tab === "home" || tab === "ask") && <MicDock />}
+          {!wide && <nav className="grid grid-cols-4 border-t border-rule bg-white" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+            {tabs.map(([k, I]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`flex min-h-16 flex-col items-center justify-center border-t-4 text-base font-bold ${tab === k ? "border-ink text-ink" : "border-transparent text-soft"}`}><I />{t(k)}</button>)}
+          </nav>}
+        </div>
+      </div>
+      {sheet && <div key={sheet.k + ("id" in sheet ? sheet.id : "") + ("draft" in sheet ? sheet.draft.id : "")}>{sheet.k === "confirm" ? <Confirm draft={sheet.draft} clipId={sheet.clipId} sample={sheet.sample} /> : sheet.k === "tap" ? <TapEntry kind={sheet.kind} skuId={sheet.skuId} /> : sheet.k === "snap" ? <Snap /> : sheet.k === "pending" ? <Pending /> : sheet.k === "customer" ? <CustomerSheet id={sheet.id} /> : sheet.k === "sku" ? <SkuSheet id={sheet.id} /> : sheet.k === "supplier" ? <SupplierSheet id={sheet.id} /> : sheet.k === "txn" ? <TxnSheet id={sheet.id} /> : sheet.k === "history" ? <History /> : sheet.k === "dayclose" ? <DayClose /> : sheet.k === "orders" ? <Orders /> : sheet.k === "suppliers" ? <Suppliers /> : sheet.k === "supplierkhata" ? <SupplierKhata id={sheet.id} /> : sheet.k === "report" ? <Report /> : sheet.k === "outbox" ? <Outbox /> : <More />}</div>}
+      {q && <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center bg-ink-deep/60 sm:items-center"><div className="w-full max-w-xl rounded-t-3xl bg-white p-5 sm:rounded-3xl"><p className="mb-4 text-xl font-bold">{q.text}</p><div className="flex gap-2"><Btn className="flex-1" onClick={() => setQ(null)}>{t("cancel")}</Btn><Btn tone="due" className="flex-1" onClick={() => { const y = q.yes; setQ(null); y(); }}>{t("ok")}</Btn></div></div></div>}
+      {msg && <div role="status" className="fixed inset-x-3 top-16 z-[60] mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink-deep px-4 py-2 text-lg font-bold text-white"><span className="flex-1 py-1">{msg.text}</span>{msg.undoId && owner && <button type="button" onClick={() => { const id = msg.undoId!; setMsg(null); void undo(id, "owner").then(() => toast(t("undone"))); }} className="flex min-h-12 items-center gap-1 rounded-lg bg-white px-3 text-ink"><Undo2 size={20} />{t("undo")}</button>}</div>}
+    </AppCtx>
+  );
+}
+
+function Welcome() {
+  const app = ctxHook(), { t, lang, say } = app, [busy, setBusy] = useState(false);
+  return (
+    <main className="min-h-dvh bg-ink text-white"><div className="mx-auto flex min-h-dvh max-w-xl flex-col lg:max-w-3xl">
+      <div className="flex justify-end gap-2 p-4">{(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => void patchSettings({ lang: l })} className={`min-h-14 rounded-xl px-5 text-lg font-bold ${lang === l ? "bg-gold text-ink-deep" : "border-2 border-white/40"}`}>{LANGS[l].langName}</button>)}</div>
+      <h1 className="px-6 pt-4 pb-6 text-5xl font-bold">{t("yours")}</h1>
+      <div className="ledger flex-1 rounded-t-3xl py-6 pr-5 text-text"><p className="text-xl leading-relaxed">{t("privacyText")}</p><button type="button" onClick={() => say(t("privacyText"), true)} className="mt-2 flex min-h-14 items-center gap-2 text-lg font-bold text-ink"><Volume2 />{t("voiceTest")}</button><p className="mt-2 text-soft">{t("sampleStart")}</p></div>
+      <div className="bg-white p-4"><Btn tone="gold" className="w-full min-h-18 text-2xl" disabled={busy} onClick={async () => { setBusy(true); if (!(await db.skus.count())) await seedDemo(); await patchSettings({ onboarded: true }); }}>{t("start")}</Btn></div>
+    </div></main>
+  );
+}
+function LockScreen({ onOpen }: { onOpen: (a: Actor) => void }) {
+  const { t, settings } = ctxHook(), [err, setErr] = useState(""), [n, setN] = useState(0), [until, setUntil] = useState(() => Number(localStorage.getItem("lockUntil") ?? 0)), [, tick] = useState(0);
+  const wait = Math.ceil((until - Date.now()) / 1000);
+  useEffect(() => { if (wait <= 0) return; const id = setTimeout(() => tick((x) => x + 1), 500); return () => clearTimeout(id); });
+  async function tryPin(raw: string) {
+    if (settings.pin && (await checkPin(raw, settings.pin))) { localStorage.removeItem("lockTries"); return onOpen("owner"); }
+    if (settings.plan === "pro" && settings.helperPin && (await checkPin(raw, settings.helperPin))) { localStorage.removeItem("lockTries"); return onOpen("helper"); }
+    const tries = Number(localStorage.getItem("lockTries") ?? 0) + 1; localStorage.setItem("lockTries", String(tries)); setErr(t("wrongPin")); setN((x) => x + 1);
+    if (tries >= 3) { const u = Date.now() + Math.min(300, 15 * 2 ** (tries - 3)) * 1000; localStorage.setItem("lockUntil", String(u)); setUntil(u); }
+  }
+  return <main className="grid min-h-dvh place-items-center bg-ink pb-96 text-white"><LockIcon size={64} />{wait > 0 ? <p role="status" className="text-2xl font-bold">{t("waitSec", { n: wait })}</p> : <NumPad key={n} title={t("enterPin")} max={4} secret note={err} onOk={(_, raw) => void tryPin(raw)} />}</main>;
+}

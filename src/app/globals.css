@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@theme {
+  --color-ink: #1b2a6b; --color-ink-deep: #111c4d; --color-text: #161d3d; --color-soft: #4a5480;
+  --color-paper: #ffffff; --color-desk: #eaeffb; --color-rule: #cfd9f2; --color-margin: #e79aa8;
+  --color-gold: #ffb300; --color-gold-deep: #e09a00;
+  --color-got: #0a6b34; --color-got-bg: #e0f4e8; --color-due: #b3131b; --color-due-bg: #fde7e8;
+  --font-sans: var(--font-mukta), system-ui, sans-serif;
+  --font-display: var(--font-baloo), var(--font-mukta), system-ui, sans-serif;
+}
+:root { color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-desk text-text font-sans; font-size: 18px; line-height: 1.4; overscroll-behavior-y: none; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; }
+button, a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+/* A khata page: printed blue rules with the double margin line */
+.ledger {
+  background-color: var(--color-paper);
+  box-shadow: 0 1px 2px rgb(17 28 77 / 0.06), 0 4px 16px rgb(17 28 77 / 0.05);
+  background-image: linear-gradient(90deg, transparent 17px, var(--color-margin) 17px 18px, transparent 18px 20px, var(--color-margin) 20px 21px, transparent 21px);
+  padding-left: 34px;
+}
+.ledger-row { border-bottom: 1px solid var(--color-rule); }
+.mic { background: var(--color-gold); box-shadow: 0 6px 0 var(--color-gold-deep), 0 12px 24px rgb(17 28 77 / 0.25); transition: transform 0.1s, box-shadow 0.1s; }
+.mic[data-on="true"] { background: var(--color-due); color: #fff; transform: translateY(5px); box-shadow: 0 1px 0 #7d0b11, 0 0 0 12px rgb(179 19 27 / 0.18); }
+.soft { box-shadow: 0 1px 2px rgb(17 28 77 / 0.06), 0 4px 16px rgb(17 28 77 / 0.05); }
+@media (min-width: 1024px) { button:not(:disabled):hover { filter: brightness(0.97); } * { scrollbar-width: thin; scrollbar-color: #a9b6dd transparent; } }
+.nosel { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .mic[data-on="true"] { animation: listen 1.1s ease-in-out infinite; }
+  @keyframes listen { 50% { box-shadow: 0 1px 0 #7d0b11, 0 0 0 20px rgb(179 19 27 / 0.12); } }
+}
