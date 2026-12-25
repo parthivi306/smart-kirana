@@ -1,6 +1,9 @@
 // Best-effort protection for a single local server. A public deployment needs a shared rate limiter and an access code.
-/** With ACCESS_CODE set, paid AI routes answer only to people who have the code. */
-export const allowed = (req: Request) => !process.env.ACCESS_CODE || req.headers.get("x-access-code") === process.env.ACCESS_CODE;
+/**
+ * Paid AI routes answer only to people who have ACCESS_CODE. A hosted copy with no code set
+ * does not use the paid services at all, so a stranger can never spend the owner's credit.
+ */
+export const allowed = (req: Request) => (process.env.ACCESS_CODE ? req.headers.get("x-access-code") === process.env.ACCESS_CODE : !process.env.VERCEL);
 const hits = new Map<string, number[]>();
 export function guard(req: Request, maxBytes: number): Response | null {
   if (Number(req.headers.get("content-length") ?? 0) > maxBytes) return Response.json({ error: "tooLarge" }, { status: 413 });

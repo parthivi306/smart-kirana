@@ -46,13 +46,13 @@ export function Home() {
   const summary = <section className="hero overflow-hidden rounded-3xl text-white">
       <div className="p-5 pb-4">
         <div className="flex items-baseline justify-between gap-2"><h2 className="text-lg font-semibold text-white/80">{t("todaySale")}</h2><span className="text-base text-white/70">{t("entries", { n: s.count })}</span></div>
-        <p className="num mt-1 text-6xl leading-none font-bold">{fmt(s.sales)}</p>
+        <p className="num mt-1 text-6xl leading-none font-bold tracking-tight">{fmt(s.sales)}</p>
         <dl className="mt-4 grid grid-cols-3 gap-2">
-          {(["cash", "upi", "udhaar"] as const).map((k) => <div key={k} className="min-w-0 rounded-2xl bg-white/12 px-2 py-2"><dt className="text-base text-white/75">{t(k)}</dt><dd className="num text-lg font-bold">{fmt(s[k])}</dd></div>)}
+          {(["cash", "upi", "udhaar"] as const).map((k) => <div key={k} className="min-w-0 rounded-2xl border border-white/15 bg-white/10 px-2 py-2"><dt className="text-base text-white/75">{t(k)}</dt><dd className="num text-lg font-bold">{fmt(s[k])}</dd></div>)}
         </dl>
         {s.collected > 0 && <p className="mt-3 text-base text-white/85">{t("collected")}: <b className="num">{fmt(s.collected)}</b></p>}
       </div>
-      <button type="button" onClick={() => go("khata")} className="flex min-h-14 w-full items-center gap-2 bg-gold px-5 text-left font-bold text-ink-deep"><HandCoins className="shrink-0" /><span className="flex-1">{t("toCollect")}</span><span className="num text-2xl">{fmt(due)}</span><ChevronRight className="shrink-0" /></button>
+      <button type="button" onClick={() => go("khata")} className="goldbar flex min-h-14 w-full items-center gap-2 px-5 text-left font-bold text-ink-deep"><HandCoins className="shrink-0" /><span className="flex-1">{t("toCollect")}</span><span className="num text-2xl">{fmt(due)}</span><ChevronRight className="shrink-0" /></button>
     </section>;
   const jobs = <section>
         <h2 className="mb-2 px-1 text-xl font-bold">{t("threeTasks")}</h2>

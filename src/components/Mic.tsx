@@ -62,14 +62,14 @@ export function MicDock() {
     onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); if (ph.current === "on") void finish(); else { start(); setSticky(true); } } }}><MicIcon size={wide ? 44 : 52} strokeWidth={2.4} /></button>);
   const says = partial || (phase === "busy" ? t("working") : !ready ? t("micStarting") : sticky ? t(live.current ? "pauseToStop" : "tapToStop") : t("listening"));
   if (wide) return (
-    <div className="mt-auto flex flex-col items-center gap-3 rounded-2xl bg-ink-deep p-4 text-center text-white">
+    <div className="hero mt-auto flex flex-col items-center gap-3 rounded-3xl p-4 text-center text-white">
       {micBtn}<p role={phase !== "idle" ? "status" : undefined} className="mt-1 min-h-12 leading-snug font-bold">{phase !== "idle" ? says : t("holdWide")}</p>
       <div className="grid w-full grid-cols-2 gap-2">{([[LayoutGrid, "tapEntry", () => open({ k: "tap", kind: "sale" })], [Camera, "photo", () => open({ k: "snap" })]] as const).map(([I, k, go]) => <button key={k} type="button" onClick={go} className="flex min-h-16 flex-col items-center justify-center rounded-xl bg-ink text-base font-bold"><I />{t(k)}</button>)}</div>
     </div>
   );
   const side = "flex w-20 flex-col items-center gap-1 rounded-xl py-2 text-base font-bold text-ink active:bg-desk";
   return (
-    <div className="relative border-t-2 border-rule bg-white px-3 pt-2 pb-3">
+    <div className="lift relative rounded-t-3xl bg-white px-3 pt-2 pb-1">
       {phase !== "idle" && <div role="status" className="absolute inset-x-3 bottom-full mb-3 rounded-2xl bg-ink-deep p-4 text-center text-xl font-bold text-white">{says}</div>}
       <div className="flex items-end justify-between">
         <button type="button" className={side} onClick={() => open({ k: "tap", kind: "sale" })}><LayoutGrid size={30} />{t("tapEntry")}</button>

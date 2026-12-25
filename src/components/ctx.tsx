@@ -10,7 +10,7 @@ export type Sheet =
   | { k: "tap"; kind: "sale" | "stock"; skuId?: string } | { k: "snap" } | { k: "pending" }
   | { k: "customer"; id: string } | { k: "sku"; id: string } | { k: "supplier"; id: string }
   | { k: "txn"; id: string } | { k: "history" } | { k: "dayclose" } | { k: "orders" } | { k: "suppliers" } | { k: "supplierkhata"; id: string } | { k: "report" } | { k: "outbox" } | { k: "more" }
-  | { k: "account"; start?: "signup" | "signin" | "reset" } | { k: "loan" } | { k: "upi"; amount?: number; customerId?: string };
+  | { k: "privacy" } | { k: "account"; start?: "signup" | "signin" | "reset" } | { k: "loan" } | { k: "upi"; amount?: number; customerId?: string };
 export interface Ctx {
   t: T; lang: Lang; books: Books; settings: Settings; actor: Actor; owner: boolean; status: Status; online: boolean; wide: boolean; today: string; clips: Clip[]; dists: Distributor[];
   open(s: Sheet): void; close(): void; toast(msg: string, undoId?: string): void; say(text: string, force?: boolean): void;

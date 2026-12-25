@@ -53,7 +53,7 @@ export function History() {
   const label = (d: string) => (d === today ? t("today") : new Date(d + "T12:00").toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long" }));
   return (
     <Sheet title={t("allEntries")}>
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1"><Chip on={kind === "all"} onClick={() => setKind("all")}>{t("all")}</Chip>{KINDS.map((k) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{t(k as Key)}</Chip>)}</div>
+      <div className="mb-4 flex gap-2 no-bar overflow-x-auto pb-1"><Chip on={kind === "all"} onClick={() => setKind("all")}>{t("all")}</Chip>{KINDS.map((k) => <Chip key={k} on={kind === k} onClick={() => setKind(k)}>{t(k as Key)}</Chip>)}</div>
       {!list.length && <Empty>{t("noStock")}</Empty>}
       <div className="space-y-4">{[...days].map(([d, xs]) => <section key={d}><h3 className="mb-1 text-lg font-bold capitalize">{label(d)}</h3><div className="ledger rounded-2xl pr-3">{xs.map((x) => <TxnRow key={x.id} x={x} />)}</div></section>)}</div>
       {list.length > n && <Btn className="mt-4 w-full" onClick={() => setN(n + 100)}>{t("see")} +</Btn>}

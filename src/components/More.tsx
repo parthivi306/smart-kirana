@@ -52,7 +52,9 @@ export function More() {
             <h3 className="pt-2 text-xl font-bold">{t("helper")} {s.plan !== "pro" && <Tag>{t("proOnly")}</Tag>}</h3><p className="text-base text-soft">{t("helperNote")}</p><Btn className="w-full" disabled={s.plan !== "pro"} onClick={() => { if (!s.pin) return toast(t("needOwnerPin")); setFirst(null); setPad("helperPin"); }}>{t(s.helperPin ? "changePin" : "setPin")}</Btn></Card>
         </>}
         {s.pin && <Btn tone="ink" className="w-full" icon={<Lock />} onClick={() => { close(); lock(); }}>{t("lockNow")}</Btn>}
-        {read("privacy", "privacyText")}{read("terms", "termsText")}
+        {read("privacy", "privacyText")}
+        <Btn className="w-full" onClick={() => open({ k: "privacy" })}>{t("privacyMore")}</Btn>
+        {read("terms", "termsText")}
         {owner && !s.account && <Card className="space-y-2"><p className="text-base text-soft">{t("referrals", { n: refs })}</p><Btn className="w-full" icon={<RotateCcw />} onClick={() => ask(t("resetAsk"), () => void seedDemo().then(() => patchSettings({ demo: true })).then(() => { close(); toast(t("done")); }))}>{t("resetDemo")}</Btn>
           {s.demo && <Btn className="w-full" icon={<Store />} onClick={() => ask(t("emptyAsk"), () => void Promise.all([db.skus, db.batches, db.txns, db.customers, db.distributors, db.clips, db.outbox, db.referrals, db.closings, db.loans].map((x) => x.clear())).then(() => patchSettings({ demo: false })).then(() => { close(); toast(t("done")); }))}>{t("startEmpty")}</Btn>}</Card>}
       </div>
@@ -67,7 +69,7 @@ export function Report() {
   const row = (l: string, v: number, c = "") => <div className="ledger-row flex min-h-12 items-center justify-between"><span>{l}</span><b className={`num text-xl ${c}`}>{fmt(v)}</b></div>;
   return (
     <Sheet title={t("report")}><div className="space-y-4">
-      <div className="flex gap-2 overflow-x-auto">{(["today", "week", "month"] as const).map((x) => <Chip key={x} on={p === x} onClick={() => setP(x)}>{t(`p_${x}`)}</Chip>)}</div>
+      <div className="flex gap-2 no-bar overflow-x-auto">{(["today", "week", "month"] as const).map((x) => <Chip key={x} on={p === x} onClick={() => setP(x)}>{t(`p_${x}`)}</Chip>)}</div>
       <section className="ledger rounded-2xl py-2 pr-4">{row(t("salesL"), s.sales)}{row(t("cogsL"), -s.cogs)}{row(t("lossL"), -s.loss, "text-due")}{row(t("expensesL"), -s.expenses, "text-due")}{s.unknownCostSales > 0 && row(t("costUnknown"), -s.unknownCostSales, "text-soft")}<div className="flex items-baseline justify-between pt-3 pb-1"><b className="text-xl">{t("marginL")}</b><b className={`num text-4xl ${s.margin < 0 ? "text-due" : "text-got"}`}>{fmt(s.margin)}</b></div>{s.unknownCostSales > 0 && <p className="text-base text-soft">{t("a_unknown", { amt: fmt(s.unknownCostSales) })}</p>}</section>
       <SalesChart /><TopItems />
       {settings.plan === "pro" ? <section className="ledger rounded-2xl py-2 pr-4"><h3 className="text-xl font-bold">{t("lossL")}</h3>{(Object.keys(s.byReason) as LossReason[]).map((r) => <div key={r}>{row(t(`r_${r}` as Key), s.byReason[r], s.byReason[r] ? "text-due" : "")}</div>)}</section>

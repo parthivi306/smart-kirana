@@ -6,7 +6,7 @@ import type { Db } from "./database";
 export const SESSION_DAYS = 30;
 const WINDOW_MIN = 15;
 /** [in 15 minutes, in a day]. Many phones share one network address in India, so that limit is far looser. */
-const LIMIT = { phone: [5, 20], address: [50, 200], signup: [10, 40] } as const;
+const LIMIT = { guesser: [5, 20], phone: [20, 60], address: [50, 200], signup: [10, 40] } as const;
 
 const phone = z.string().regex(/^[6-9]\d{9}$/, "phone");
 const EASY = new Set(["123456", "654321", "121212", "112233", "123123"]);
@@ -71,13 +71,15 @@ interface ShopRow { id: string; name: string; phone: string; upi_id: string | nu
 const toShop = (r: ShopRow): Shop => ({ id: r.id, name: r.name, phone: r.phone, upiId: r.upi_id });
 
 async function check(db: Db, num: string, secret: string, column: "pin_hash" | "recovery_hash", ip: string): Promise<Result<{ row: ShopRow }>> {
-  const keys = [`p:${num}`, `i:${ip}`];
-  if ((await isLocked(db, keys[0], LIMIT.phone)) || (await isLocked(db, keys[1], LIMIT.address))) return { ok: false, error: "locked" };
+  // One guesser is stopped after a few tries, without locking the owner out on his own phone.
+  // The higher limit on the number alone stops guessing spread over many networks.
+  const keys = [[`g:${num}:${ip}`, LIMIT.guesser], [`p:${num}`, LIMIT.phone], [`i:${ip}`, LIMIT.address]] as const;
+  for (const [key, limit] of keys) if (await isLocked(db, key, limit)) return { ok: false, error: "locked" };
   const [row] = await db.query<ShopRow>("SELECT * FROM shops WHERE phone = $1", [num]);
   // Hash even when there is no such number, so the answer takes as long and gives nothing away.
   const good = await sameSecret(secret, row ? row[column] : await dummy);
-  if (!row || !good) { for (const k of keys) await failed(db, k); return { ok: false, error: "wrong" }; }
-  await db.query("DELETE FROM login_failures WHERE key = $1", [keys[0]]);
+  if (!row || !good) { for (const [key] of keys) await failed(db, key); return { ok: false, error: "wrong" }; }
+  await db.query("DELETE FROM login_failures WHERE key = $1", [keys[0][0]]);
   return { ok: true, row };
 }
 

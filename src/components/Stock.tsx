@@ -25,7 +25,7 @@ export function Stock() {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2"><Btn tone="ink" icon={<PackagePlus />} onClick={() => open({ k: "tap", kind: "stock" })}>{t("addStock")}</Btn><Btn icon={<ClipboardList />} onClick={() => open({ k: "orders" })}>{t("orderList")}</Btn></div>
       <SearchBox value={q} onChange={setQ} />
-      <div className="flex gap-2 overflow-x-auto"><Chip on={f === "all"} onClick={() => setF("all")}>{t("all")} {rows.length}</Chip><Chip on={f === "low"} onClick={() => setF("low")}>{t("low")} {low.size}</Chip><Chip on={f === "exp"} onClick={() => setF("exp")}>{t("expiring")} {exp.size}</Chip></div>
+      <div className="flex gap-2 no-bar overflow-x-auto"><Chip on={f === "all"} onClick={() => setF("all")}>{t("all")} {rows.length}</Chip><Chip on={f === "low"} onClick={() => setF("low")}>{t("low")} {low.size}</Chip><Chip on={f === "exp"} onClick={() => setF("exp")}>{t("expiring")} {exp.size}</Chip></div>
       {!show.length && <Empty>{t("noStock")}</Empty>}
       <ul className="soft grid overflow-hidden rounded-2xl bg-white xl:grid-cols-2 xl:gap-x-6 xl:px-3">{show.map((r) => <li key={r.s.id}><button type="button" onClick={() => open({ k: "sku", id: r.s.id })} className="ledger-row flex min-h-18 w-full items-center gap-2 px-3 py-2 text-left">
         <span className="min-w-0 flex-1"><b className="block leading-tight">{sku(r.s)}</b><span className="text-base text-soft">{fmt(r.s.price)} {t(perUnit(r.s.unit))}</span></span>

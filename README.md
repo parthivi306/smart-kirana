@@ -38,7 +38,7 @@ GitHub stores the code but cannot run this app, because it has a small server pa
 
 For accounts on that link, add a database: in the Vercel project open Storage, create a Postgres database (Neon), connect it to the project and redeploy. Without it the app still works, and says accounts are coming later.
 
-If you add the AI keys in Vercel, also set `ACCESS_CODE` (numbers only), or strangers could use up your credit.
+To use the AI keys on that link, set `ACCESS_CODE` too (numbers only, 8 or more). Without it the hosted app ignores the keys, so strangers cannot use up your credit. Enter the code once in the app under More.
 
 ## Try it on an Android phone with a cable
 The microphone only works on `https` or `localhost`, so use a USB cable:

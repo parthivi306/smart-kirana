@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BookUser, House, Lock as LockIcon, LogIn, Menu, MessageCircleQuestion, Package, Undo2, UserPlus, Volume2, VolumeX } from "lucide-react";
+import { BookUser, House, Lock as LockIcon, LogIn, Menu, MessageCircleQuestion, Mic as MicIcon, Package, ShieldCheck, Undo2, UserPlus, Volume2, VolumeX, Wallet, WifiOff } from "lucide-react";
 import { db, DEFAULTS, patchSettings } from "@/lib/db";
 import { buildDraft, summarise } from "@/lib/engine";
 import { loadBooks, runDueJobs, undo } from "@/lib/ledger";
@@ -27,6 +27,7 @@ import { More, Outbox, Pending, Report } from "./More";
 import { Account } from "./Account";
 import { Loan } from "./Loan";
 import { Upi } from "./Upi";
+import { Privacy } from "./Privacy";
 import { syncNow } from "@/lib/sync";
 
 const IDLE_LOCK = 5 * 60_000;
@@ -43,6 +44,9 @@ export default function App() {
   const lang = settings?.lang ?? "hi", t = useMemo(() => makeT(lang), [lang]), today = dayKey(Date.now());
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  // The phone's status bar matches the screen: navy on the welcome and lock screens, light inside.
+  const dark = !!settings && (!settings.onboarded || (!!settings.pin && actor === null));
+  useEffect(() => { document.querySelector("meta[name=theme-color]")?.setAttribute("content", dark ? "#1b2a6b" : "#f2f4fb"); }, [dark]);
   // Are we online, and which keys does the server have?
   useEffect(() => {
     const check = () => { setNet(navigator.onLine); if (navigator.onLine) fetch("/api/status", { headers: codeHeader() }).then((r) => r.json()).then(setStatus).catch(() => setNet(false)); };
@@ -107,7 +111,7 @@ export default function App() {
     void runDueJobs(today, t("summaryMsg", { total: fmt(s.sales), cash: fmt(s.cash), upi: fmt(s.upi), udhaar: fmt(s.udhaar) }), (c, a) => makeT(c.lang)("remindText", { name: custName(c, c.lang), amt: fmt(a) }));
   }, [ready, settings, books, today, t]);
 
-  if (!settings || !books) return <main className="grid min-h-dvh place-items-center text-2xl font-bold">Smart Kirana</main>;
+  if (!settings || !books) return <main className="app-bg grid min-h-dvh place-items-center"><p className="font-display flex flex-col items-center gap-3 text-2xl font-bold text-ink"><img src="/icon.svg" alt="" className="size-20 rounded-3xl" />Smart Kirana</p></main>;
   const toast: Ctx["toast"] = (text, undoId) => setMsg({ text, undoId });
   const say: Ctx["say"] = (x, force) => { if (force || settings.voiceOn) speak(x, lang); };
   const ctx: Ctx = {
@@ -129,29 +133,31 @@ export default function App() {
   const tabs = [["home", House], ["khata", BookUser], ["stock", Package], ["ask", MessageCircleQuestion]] as const;
   return (
     <AppCtx value={ctx}>
-      {!settings.onboarded ? <Welcome /> : locked ? <LockScreen onOpen={setActor} /> : <div className="flex h-dvh bg-desk">
-        {wide && <aside className="flex w-64 shrink-0 flex-col gap-1 overflow-y-auto bg-ink p-4 text-white">
+      {!settings.onboarded ? <Welcome /> : locked ? <LockScreen onOpen={setActor} /> : <div className="app-bg flex h-dvh">
+        {wide && <aside className="flex w-64 shrink-0 flex-col gap-1 overflow-y-auto bg-gradient-to-b from-ink to-ink-deep p-4 text-white">
           <div className="mb-4 flex items-center gap-3 px-2"><img src="/icon.svg" alt="" className="size-12 rounded-xl border border-white/20" /><p className="leading-tight"><b className="font-display text-xl">Smart Kirana</b><span className="block text-base text-white/75">{t("tagline")}</span></p></div>
           <nav className="space-y-1">{tabs.map(([k, I]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`flex min-h-14 w-full items-center gap-3 rounded-xl px-4 text-lg font-bold ${tab === k ? "bg-white text-ink" : "text-white"}`}><I />{t(k)}</button>)}</nav>
           <MicDock />
         </aside>}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className={`flex items-center ${wide ? "border-b border-rule bg-white px-8 py-1 text-ink" : "bg-ink pl-4 text-white"}`} style={{ paddingTop: "env(safe-area-inset-top)" }}>
-            <h1 className="flex min-w-0 flex-1 items-center gap-2 text-2xl font-bold"><span className="truncate">{tab === "home" ? settings.shopName ?? t("shop") : t(tab)}</span>{settings.demo && tab === "home" && <span className="shrink-0"><Tag>{t("demo")}</Tag></span>}{!owner && <Tag>{t("helperMode")}</Tag>}</h1>
-            <button type="button" onClick={() => void patchSettings({ lang: lang === "hi" ? "en" : "hi" })} className={`min-h-11 rounded-lg border-2 px-2 text-base font-bold ${wide ? "border-rule" : "border-white/40"}`}>{t("otherLang")}</button>
+          <header className={`flex items-center gap-2 text-ink ${wide ? "border-b border-rule bg-white px-8 py-2" : "px-3 pb-1"}`} style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+            <h1 className={`flex min-w-0 flex-1 items-center gap-2 pl-1 font-bold ${wide ? "text-2xl" : "text-xl"}`}><span className="truncate">{tab === "home" ? settings.shopName ?? t("shop") : t(tab)}</span>{settings.demo && tab === "home" && <span className="shrink-0"><Tag>{t("demo")}</Tag></span>}{!owner && <Tag>{t("helperMode")}</Tag>}</h1>
+            <div className="soft flex shrink-0 items-center rounded-2xl bg-white">
+            <button type="button" onClick={() => void patchSettings({ lang: lang === "hi" ? "en" : "hi" })} className="min-h-14 px-3 text-base font-bold">{t("otherLang")}</button>
             <button type="button" aria-pressed={settings.voiceOn} aria-label={t(settings.voiceOn ? "voiceOn" : "voiceOff")} onClick={() => { speechSynthesis?.cancel(); void patchSettings({ voiceOn: !settings.voiceOn }); }} className="grid size-14 place-items-center">{settings.voiceOn ? <Volume2 /> : <VolumeX />}</button>
-            <button type="button" onClick={() => open({ k: "more" })} className="flex min-h-14 w-16 flex-col items-center justify-center text-base leading-tight font-bold"><Menu />{t("more")}</button>
+            <button type="button" onClick={() => open({ k: "more" })} className="flex min-h-14 w-14 flex-col items-center justify-center text-base leading-tight font-bold"><Menu />{t("more")}</button>
+            </div>
           </header>
           <main className="flex-1 overflow-y-auto p-4 pb-16 lg:p-8"><div className="mx-auto max-w-6xl">{tab === "home" ? <Home /> : tab === "khata" ? <Khata /> : tab === "stock" ? <Stock /> : <Ask />}</div></main>
           {!wide && (tab === "home" || tab === "ask") && <MicDock />}
-          {!wide && <nav className="grid grid-cols-4 border-t border-rule bg-white" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-            {tabs.map(([k, I]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`flex min-h-16 flex-col items-center justify-center border-t-4 text-base font-bold ${tab === k ? "border-ink text-ink" : "border-transparent text-soft"}`}><I />{t(k)}</button>)}
+          {!wide && <nav className={`grid grid-cols-4 bg-white ${tab === "home" || tab === "ask" ? "" : "lift"}`} style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+            {tabs.map(([k, I]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-base font-bold ${tab === k ? "text-ink" : "text-soft"}`}><span className={`grid h-8 w-14 place-items-center rounded-full ${tab === k ? "sheen bg-ink text-white" : ""}`}><I size={22} /></span>{t(k)}</button>)}
           </nav>}
         </div>
       </div>}
-      {sheet && !(settings.onboarded && locked) && <div key={sheet.k + ("id" in sheet ? sheet.id : "") + ("draft" in sheet ? sheet.draft.id : "")}>{sheet.k === "confirm" ? <Confirm draft={sheet.draft} clipId={sheet.clipId} sample={sheet.sample} /> : sheet.k === "tap" ? <TapEntry kind={sheet.kind} skuId={sheet.skuId} /> : sheet.k === "snap" ? <Snap /> : sheet.k === "pending" ? <Pending /> : sheet.k === "customer" ? <CustomerSheet id={sheet.id} /> : sheet.k === "sku" ? <SkuSheet id={sheet.id} /> : sheet.k === "supplier" ? <SupplierSheet id={sheet.id} /> : sheet.k === "txn" ? <TxnSheet id={sheet.id} /> : sheet.k === "history" ? <History /> : sheet.k === "dayclose" ? <DayClose /> : sheet.k === "orders" ? <Orders /> : sheet.k === "suppliers" ? <Suppliers /> : sheet.k === "supplierkhata" ? <SupplierKhata id={sheet.id} /> : sheet.k === "report" ? <Report /> : sheet.k === "outbox" ? <Outbox /> : sheet.k === "account" ? <Account start={sheet.start} /> : sheet.k === "loan" ? <Loan /> : sheet.k === "upi" ? <Upi amount={sheet.amount} customerId={sheet.customerId} /> : <More />}</div>}
-      {q && <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center bg-ink-deep/60 sm:items-center"><div className="w-full max-w-xl rounded-t-3xl bg-white p-5 sm:rounded-3xl"><p className="mb-4 text-xl font-bold">{q.text}</p><div className="flex gap-2"><Btn className="flex-1" onClick={() => setQ(null)}>{t("cancel")}</Btn><Btn tone="due" className="flex-1" onClick={() => { const y = q.yes; setQ(null); y(); }}>{t("ok")}</Btn></div></div></div>}
-      {msg && <div role="status" className="fixed inset-x-3 top-16 z-[60] mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink-deep px-4 py-2 text-lg font-bold text-white"><span className="flex-1 py-1">{msg.text}</span>{msg.undoId && owner && <button type="button" onClick={() => { const id = msg.undoId!; setMsg(null); void undo(id, "owner").then(() => toast(t("undone"))); }} className="flex min-h-12 items-center gap-1 rounded-lg bg-white px-3 text-ink"><Undo2 size={20} />{t("undo")}</button>}</div>}
+      {sheet && !(settings.onboarded && locked) && <div key={sheet.k + ("id" in sheet ? sheet.id : "") + ("draft" in sheet ? sheet.draft.id : "")}>{sheet.k === "confirm" ? <Confirm draft={sheet.draft} clipId={sheet.clipId} sample={sheet.sample} /> : sheet.k === "tap" ? <TapEntry kind={sheet.kind} skuId={sheet.skuId} /> : sheet.k === "snap" ? <Snap /> : sheet.k === "pending" ? <Pending /> : sheet.k === "customer" ? <CustomerSheet id={sheet.id} /> : sheet.k === "sku" ? <SkuSheet id={sheet.id} /> : sheet.k === "supplier" ? <SupplierSheet id={sheet.id} /> : sheet.k === "txn" ? <TxnSheet id={sheet.id} /> : sheet.k === "history" ? <History /> : sheet.k === "dayclose" ? <DayClose /> : sheet.k === "orders" ? <Orders /> : sheet.k === "suppliers" ? <Suppliers /> : sheet.k === "supplierkhata" ? <SupplierKhata id={sheet.id} /> : sheet.k === "report" ? <Report /> : sheet.k === "outbox" ? <Outbox /> : sheet.k === "privacy" ? <Privacy /> : sheet.k === "account" ? <Account start={sheet.start} /> : sheet.k === "loan" ? <Loan /> : sheet.k === "upi" ? <Upi amount={sheet.amount} customerId={sheet.customerId} /> : <More />}</div>}
+      {q && <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end justify-center bg-ink-deep/60 sm:items-center"><div className="pad-in w-full max-w-xl rounded-t-3xl bg-white p-5 sm:rounded-3xl"><p className="mb-4 text-xl font-bold">{q.text}</p><div className="flex gap-2"><Btn className="flex-1" onClick={() => setQ(null)}>{t("cancel")}</Btn><Btn tone="due" className="flex-1" onClick={() => { const y = q.yes; setQ(null); y(); }}>{t("ok")}</Btn></div></div></div>}
+      {msg && <div role="status" className="toast-in soft fixed inset-x-3 top-18 z-[60] mx-auto flex max-w-lg items-center gap-3 rounded-2xl bg-ink-deep px-4 py-2 text-lg font-bold text-white"><span className="flex-1 py-1">{msg.text}</span>{msg.undoId && owner && <button type="button" onClick={() => { const id = msg.undoId!; setMsg(null); void undo(id, "owner").then(() => toast(t("undone"))); }} className="flex min-h-12 items-center gap-1 rounded-lg bg-white px-3 text-ink"><Undo2 size={20} />{t("undo")}</button>}</div>}
     </AppCtx>
   );
 }
@@ -166,13 +172,13 @@ function Welcome() {
   return (
     <main className="hero min-h-dvh text-white"><div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 p-5 lg:max-w-2xl lg:justify-center">
       <div className="flex items-center gap-3"><img src="/icon.svg" alt="" className="size-14 rounded-2xl border border-white/20" /><b className="font-display flex-1 text-2xl">Smart Kirana</b>
-        {(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => void patchSettings({ lang: l })} className={`min-h-14 rounded-xl px-4 text-lg font-bold ${lang === l ? "bg-gold text-ink-deep" : "border-2 border-white/40"}`}>{LANGS[l].langName}</button>)}</div>
+        {(Object.keys(LANGS) as Lang[]).map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => void patchSettings({ lang: l })} className={`min-h-14 rounded-full px-4 text-lg font-bold ${lang === l ? "sheen bg-gold text-ink-deep" : "border border-white/35 bg-white/10"}`}>{LANGS[l].langName}</button>)}</div>
       <h1 className="pt-4 text-5xl font-bold">{t("yours")}</h1>
-      <ul className="space-y-2 text-xl">{t("welcomePoints").split("|").map((x) => <li key={x} className="flex gap-3"><span className="text-gold">●</span>{x}</li>)}</ul>
+      <ul className="space-y-2.5">{t("welcomePoints").split("|").map((x, i) => { const I = [MicIcon, ShieldCheck, WifiOff, Wallet][i % 4]; return <li key={x} className="flex items-center gap-3 leading-snug"><span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-gold"><I size={24} /></span>{x}</li>; })}</ul>
       <Btn tone="gold" className="mt-2 w-full min-h-18 text-2xl" disabled={busy} onClick={() => void begin(true)}>{t("start")}</Btn>
-      {status?.accounts !== false && <div className="grid grid-cols-2 gap-2"><Btn icon={<UserPlus />} onClick={() => open({ k: "account", start: "signup" })}>{t("signUp")}</Btn><Btn icon={<LogIn />} onClick={() => open({ k: "account", start: "signin" })}>{t("signIn")}</Btn></div>}
+      {status?.accounts !== false && <div className="grid grid-cols-2 gap-2"><Btn tone="glass" icon={<UserPlus />} onClick={() => open({ k: "account", start: "signup" })}>{t("signUp")}</Btn><Btn tone="glass" icon={<LogIn />} onClick={() => open({ k: "account", start: "signin" })}>{t("signIn")}</Btn></div>}
       <button type="button" disabled={busy} onClick={() => void begin(false)} className="min-h-14 text-lg font-bold underline underline-offset-4">{t("noAccountStart")}</button>
-      <div className="rounded-3xl bg-white/10 p-4"><p className="text-base text-white/90">{t("privacyText")}</p><button type="button" onClick={() => say(t("privacyText"), true)} className="flex min-h-14 items-center gap-2 text-lg font-bold"><Volume2 />{t("voiceTest")}</button></div>
+      <div className="rounded-3xl border border-white/12 bg-white/8 p-4"><p className="text-base text-white/90">{t("privacyText")}</p><button type="button" onClick={() => say(t("privacyText"), true)} className="flex min-h-14 items-center gap-2 text-lg font-bold"><Volume2 />{t("voiceTest")}</button><button type="button" onClick={() => open({ k: "privacy" })} className="min-h-14 text-left text-lg font-bold underline underline-offset-4">{t("privacyMore")}</button></div>
     </div></main>
   );
 }
@@ -186,5 +192,5 @@ function LockScreen({ onOpen }: { onOpen: (a: Actor) => void }) {
     const tries = Number(localStorage.getItem("lockTries") ?? 0) + 1; localStorage.setItem("lockTries", String(tries)); setErr(t("wrongPin")); setN((x) => x + 1);
     if (tries >= 3) { const u = Date.now() + Math.min(300, 15 * 2 ** (tries - 3)) * 1000; localStorage.setItem("lockUntil", String(u)); setUntil(u); }
   }
-  return <main className="grid min-h-dvh place-items-center bg-ink pb-96 text-white"><LockIcon size={64} />{wait > 0 ? <p role="status" className="text-2xl font-bold">{t("waitSec", { n: wait })}</p> : <NumPad key={n} title={t("enterPin")} max={4} secret note={err} onOk={(_, raw) => void tryPin(raw)} />}</main>;
+  return <main className="hero grid min-h-dvh place-items-center pb-96 text-white"><LockIcon size={64} />{wait > 0 ? <p role="status" className="text-2xl font-bold">{t("waitSec", { n: wait })}</p> : <NumPad key={n} title={t("enterPin")} max={4} secret note={err} onOk={(_, raw) => void tryPin(raw)} />}</main>;
 }

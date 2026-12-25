@@ -59,11 +59,17 @@ describe("sign up and sign in", () => {
     expect(await signIn(db, { phone: "9700000000", pin: "000001" }, "ip-b")).toEqual({ ok: false, error: "wrong" });
     expect((await signIn(db, { phone: a.phone, pin: "482913" }, "ip-a")).ok).toBe(true);
   });
-  it("locks after five wrong tries, even for the right PIN", async () => {
+  it("stops a guesser after five wrong tries without locking the owner out", async () => {
     const a = await shop();
-    for (let i = 0; i < 5; i++) await signIn(db, { phone: a.phone, pin: "000001" }, `ip-lock-${i}`);
-    expect(await signIn(db, { phone: a.phone, pin: "482913" }, "ip-other")).toEqual({ ok: false, error: "locked" });
+    for (let i = 0; i < 5; i++) await signIn(db, { phone: a.phone, pin: "000001" }, "ip-thief");
+    expect(await signIn(db, { phone: a.phone, pin: "482913" }, "ip-thief")).toEqual({ ok: false, error: "locked" });
+    expect((await signIn(db, { phone: a.phone, pin: "482913" }, "ip-home")).ok).toBe(true);
   });
+  it("locks the number when guesses come from many networks", async () => {
+    const a = await shop();
+    for (let i = 0; i < 20; i++) await signIn(db, { phone: a.phone, pin: "000001" }, `ip-many-${i % 5}`);
+    expect(await signIn(db, { phone: a.phone, pin: "482913" }, "ip-new")).toEqual({ ok: false, error: "locked" });
+  }, 30_000);
   it("does not let strangers on the same network lock him out, and slows mass sign-ups", async () => {
     const a = await shop();
     for (let i = 0; i < 12; i++) await signIn(db, { phone: `91000000${10 + i}`, pin: "000001" }, "shared-net");
